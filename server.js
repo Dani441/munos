@@ -1,0 +1,176 @@
+import http from 'http';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+import express from 'express';
+import mammoth from 'mammoth';
+import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
+import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, applyMun, joinMun, archive, Bad } from './lib/logic.js';
+import { parseResolution } from './lib/parse.js';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const app = express(), DAY = 864e5, SESS = 14 * DAY;
+app.set('trust proxy', 1); app.disable('x-powered-by');
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+app.use((q, r, n) => {
+  r.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
+  // Only this site's own pages may change anything.
+  if (q.method !== 'GET' && q.method !== 'HEAD') { const o = q.get('origin'); if (o) { let h; try { h = new URL(o).host; } catch {} if (h !== q.get('host')) return r.status(403).json({ error: 'Wrong origin.' }); } if (!q.get('x-munos')) return r.status(403).json({ error: 'Missing header.' }); }
+  n();
+});
+app.get('/healthz', (q, r) => r.send('ok'));
+app.use(express.static(path.join(root, 'public'), { setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
+
+/* ---------- sessions ---------- */
+const ip = q => q.get('cf-connecting-ip') || q.ip; // Render sits behind Cloudflare
+const hits = new Map(); // gentle limits on the public forms. Whole schools share one address, so they are generous.
+const limit = (q, what, n, hours) => { const k = what + ip(q), t = Date.now(), l = (hits.get(k) || []).filter(x => x > t - hours * 36e5); if (l.length >= n) throw new Bad('Too many tries from your network. Please try again later.'); l.push(t); hits.set(k, l); };
+setInterval(() => { for (const [k, l] of hits) if (l.at(-1) < Date.now() - DAY) hits.delete(k); }, 36e5).unref();
+const token = q => /(?:^|;\s*)munos=([\w-]+)/.exec(q.get('cookie') || '')?.[1];
+app.use('/api', (q, r, n) => {
+  const t = token(q), s = t && get('sess', sha(t));
+  if (s && s.at > Date.now() - SESS) { q.user = get('users', s.uid); q.sid = s.id; }
+  n();
+});
+const auth = (q, r, n) => q.user ? n() : r.status(401).json({ error: 'Please log in again.' });
+const wrap = f => async (q, r) => { try { await f(q, r); } catch (e) { if (e instanceof Bad) return r.status(400).json({ error: e.message }); console.error(e); if (!r.headersSent) r.status(503).json({ error: 'The server could not save that. Please try again.' }); } };
+const json = express.json({ limit: '600kb' });
+const cookie = (q, r, v, age) => r.cookie('munos', v, { httpOnly: true, sameSite: 'lax', secure: q.secure, maxAge: age, path: '/' });
+
+const fails = new Map();
+setInterval(() => { for (const [k, f] of fails) if (f.until < Date.now() && f.at < Date.now() - 6e5) fails.delete(k); }, 6e4).unref();
+const dummy = await hash('x');
+const enter = (q, r, id) => { const t = crypto.randomBytes(24).toString('base64url'); put('sess', { id: sha(t), uid: id, at: Date.now() }); cookie(q, r, t, SESS); };
+app.post('/api/login', json, wrap(async (q, r) => {
+  const name = String(q.body?.username || '').trim().toLowerCase(), key = name + '|' + ip(q), f = fails.get(key);
+  if (f && f.until > Date.now()) return r.status(429).json({ error: `Too many tries. Wait ${Math.ceil((f.until - Date.now()) / 1000)} seconds.` });
+  const u = all('users', x => x.username === name)[0], ok = await check(q.body?.password ?? '', u?.hash || dummy);
+  if (!u || !ok) { const n = (f?.n || 0) + 1; fails.set(key, { n, at: Date.now(), until: n >= 6 ? Date.now() + Math.min(300, 15 * 2 ** (n - 6)) * 1000 : 0 }); return r.status(401).json({ error: 'Wrong username or password.' }); }
+  const as = q.body.as;
+  if (as === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'This is a chair account. Switch to “Chair or organiser” above.', other: 'chair' });
+  if (as === 'chair' && u.role === 'delegate') return r.status(403).json({ error: 'This is a delegate account. Switch to “Delegate” above.', other: 'delegate' });
+  fails.delete(key);
+  enter(q, r, u.id); await flush(); r.json({ ok: true });
+}));
+app.post('/api/logout', wrap(async (q, r) => { if (q.sid) { del('sess', q.sid); await flush(); kick(); } cookie(q, r, '', 0); r.json({ ok: true }); }));
+app.post('/api/password', auth, json, wrap(async (q, r) => {
+  const { old, next } = q.body || {};
+  if (!await check(old ?? '', q.user.hash)) throw new Bad('Your current password is wrong.');
+  if (String(next || '').length < 8) throw new Bad('Use at least 8 characters.');
+  q.user.hash = await hash(String(next)); delete q.user.def; put('users', q.user); endSessions(q.user.id, q.sid); await flush(); touch(); r.json({ ok: true });
+}));
+
+/* ---------- the public site ---------- */
+app.get('/api/public', (q, r) => r.json({ in: !!q.user, muns: q.user ? undefined : listed().map(pubMun) }));
+app.get('/api/mun/:id', (q, r) => { const m = munPage(q.params.id); m ? r.json(m) : r.status(404).json({ error: 'This MUN is not listed any more.' }); });
+const human = b => { if (b?.url2) throw new Bad('Something went wrong. Please try again.'); }; // a hidden box only bots fill in
+app.post('/api/apply', json, wrap(async (q, r) => { human(q.body); limit(q, 'apply', 8, 24); const cred = await applyMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
+app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join', 120, 1); const cred = await joinMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
+
+/* ---------- live updates: one event stream per open tab, sending only what changed ---------- */
+const clients = new Set();
+const online = id => { for (const c of clients) if (c.uid === id) return true; return false; };
+function push(c) {
+  const u = get('users', c.uid);
+  if (!u || !get('sess', c.sid)) { c.res.write('event: bye\ndata: {}\n\n'); c.res.end(); clients.delete(c); return; }
+  const cid = isAdm(u) ? c.cid : u.cid, v = view(u, cid, c.mid, online), set = {}, gone = []; let n = 0;
+  for (const k in v) { const s = JSON.stringify(v[k]); if (c.last.get(k) !== s) { c.last.set(k, s); set[k] = v[k]; n++; } }
+  for (const k of c.last.keys()) if (!(k in v)) { c.last.delete(k); gone.push(k); n++; }
+  if (n || c.first) { c.res.write(`data: ${JSON.stringify({ now: Date.now(), set, del: gone, first: c.first || undefined })}\n\n`); c.first = false; }
+}
+// Only the committee that changed is recalculated. Without an id, everyone is.
+let timer, changed = new Set();
+const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && u.role !== 'owner' && !ch.has('*') && !ch.has(isAdm(u) ? 'm' + u.mid : u.cid)) continue; try { push(c); } catch (e) { console.error(e); } } }, 60); };
+const kick = () => touch();
+app.get('/api/stream', auth, (q, r) => {
+  r.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }); r.flushHeaders(); r.write('retry: 2000\n\n');
+  const c = { res: r, uid: q.user.id, sid: q.sid, cid: String(q.query.cid || '') || null, mid: String(q.query.mid || '') || null, last: new Map(), first: true };
+  const here = online(c.uid); clients.add(c); push(c); if (!here) touch(q.user.cid || 'm' + q.user.mid);
+  q.on('close', () => { clients.delete(c); if (!online(c.uid)) touch(q.user.cid || 'm' + q.user.mid); });
+});
+setInterval(() => { for (const c of clients) c.res.write(': hi\n\n'); }, 20000).unref();
+app.post('/api/ping', auth, (q, r) => r.json({ now: Date.now() })); // keeps a free server awake while anyone is logged in
+
+/* ---------- actions ---------- */
+app.post('/api/do', auth, json, wrap(async (q, r) => {
+  const b = q.body || {}, a = Object.hasOwn(actions, b.a) ? actions[b.a] : null, u = q.user;
+  if (!a) throw new Bad('Unknown action.');
+  const [role, fn, flag] = a;
+  if (role === 'owner' && u.role !== 'owner' || role === 'admin' && !isAdm(u) || role === 'chair' && u.role === 'delegate' || role === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'Your account cannot do that.' });
+  const m = get('muns', u.role === 'owner' ? b.mid : u.mid); let c = get('coms', isAdm(u) ? b.cid : u.cid); if (c?.mid !== m?.id) c = null;
+  if (role !== 'owner') {
+    if (!m) throw new Bad('Choose a MUN first.');
+    if (m.status !== 'live' && u.role !== 'owner' && flag !== 'pre') throw new Bad(m.status === 'paused' ? 'This MUN has been paused by the site owner.' : 'This MUN has not been approved yet.');
+    if (!c && !flag) throw new Bad('Choose a committee first.');
+  }
+  let out; try { out = await fn(u, b, c, m); } finally { touch(flag ? null : c.id); }
+  await flush(); r.json({ ok: true, ...(out?.creds ? { creds: out.creds, skipped: out.skipped, id: out.id } : b.a.endsWith('.save') && out?.id ? { id: out.id } : {}) });
+}));
+
+/* ---------- files ---------- */
+const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', odt: 'application/vnd.oasis.opendocument.text', txt: 'text/plain; charset=utf-8', rtf: 'application/rtf' };
+app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit: '5mb' })(q, r, e => e ? r.status(413).json({ error: 'Files can be 5 MB at most.' }) : n()), wrap(async (q, r) => {
+  const name = path.basename(String(q.query.name || 'file')).replace(/[\x00-\x1f"\\]/g, '').slice(-120), ext = name.split('.').pop().toLowerCase();
+  if (!TYPES[ext]) throw new Bad('Use a PDF, Word, ODT, RTF or text file.');
+  if (!Buffer.isBuffer(q.body) || !q.body.length) throw new Bad('That file is empty.');
+  if (q.user.role === 'delegate' && all('files', f => f.by === q.user.id).length >= 40) throw new Bad('You have uploaded too many files. Delete some first.');
+  const mid = q.user.mid || get('coms', String(q.query.cid || ''))?.mid || null, m = get('muns', mid), sum = l => l.reduce((n, f) => n + f.size, 0) + q.body.length;
+  if (q.user.role !== 'owner' && m?.status !== 'live') throw new Bad('This MUN has not been approved yet.');
+  if (sum(all('files', f => f.mid === mid)) > 60e6) throw new Bad('This MUN has used its 60 MB of file space. Delete some files first.');
+  if (sum(all('files')) > 800e6) throw new Bad('The server’s file space is full. Tell the site owner.');
+  let text = '';
+  if (ext === 'txt') text = q.body.toString('utf8');
+  if (ext === 'docx') text = await mammoth.extractRawText({ buffer: q.body }).then(x => x.value, () => { throw new Bad('That Word file could not be opened.'); });
+  text = text.replace(/\n{3,}/g, '\n\n').slice(0, 1e5);
+  const id = uid(); await putFile(id, q.body);
+  put('files', { id, name, size: q.body.length, type: ext, by: q.user.id, mid, cid: q.user.cid, hasText: !!text, at: Date.now() });
+  if (text) put('ftext', { id, text }); await flush();
+  r.json({ id, name, size: q.body.length, type: ext, text: !!text, parsed: text && q.query.parse ? parseResolution(text) : undefined });
+}));
+const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && d.cid === u.cid && d.shared).length;
+app.get(['/api/file/:id', '/api/filetext/:id'], auth, wrap(async (q, r) => {
+  const f = get('files', q.params.id); if (!f || !canRead(q.user, f)) return r.status(404).send('That file is not available.');
+  r.set('Cache-Control', 'private, no-store');
+  if (q.path.includes('filetext')) return r.json({ text: get('ftext', f.id)?.text || '' });
+  const d = await getFile(f.id); if (!d) return r.status(404).send('That file is no longer stored.');
+  r.set({ 'Content-Type': TYPES[f.type], 'Content-Disposition': `${f.type === 'pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
+  r.send(d);
+}));
+
+/* ---------- backup ---------- */
+app.get('/api/backup', auth, wrap(async (q, r) => {
+  if (q.user.role !== 'owner') return r.status(403).send('Only the site owner can do this.');
+  const o = { munos: 1, at: new Date().toISOString(), docs: {} }; for (const c of collections()) if (c !== 'sess') o.docs[c] = all(c);
+  r.set('Content-Disposition', `attachment; filename="munos-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
+}));
+app.post('/api/restore', auth, express.json({ limit: '40mb' }), wrap(async (q, r) => {
+  if (q.user.role !== 'owner') return r.status(403).json({ error: 'Only the site owner can do this.' });
+  const d = q.body?.docs; if (q.body?.munos !== 1 || !d?.users?.some(u => u.role === 'owner')) throw new Bad('That is not a MUNOS backup file.');
+  const keep = q.user, sess = q.sid;
+  for (const c of collections()) if (c !== 'sess') all(c).forEach(x => del(c, x.id));
+  for (const [c, list] of Object.entries(d)) if (/^[a-z]{2,10}$/.test(c) && c !== 'sess') for (const x of list) if (typeof x?.id === 'string') put(c, x);
+  if (!get('users', keep.id)) { all('users', u => u.username === keep.username).forEach(u => del('users', u.id)); put('users', keep); }
+  all('sess', s => s.id !== sess).forEach(s => del('sess', s.id)); await flush(); touch(); r.json({ ok: true });
+}));
+app.get('/api/archive', auth, (q, r) => {
+  const m = isAdm(q.user) && get('muns', q.user.role === 'owner' ? String(q.query.mid) : q.user.mid); if (!m) return r.status(403).send('Only organisers can do this.');
+  r.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(m.name.replace(/[^\p{L}\p{N} _-]/gu, '') + '.html')}` }).send(archive(m));
+});
+app.use('/api', (q, r) => r.status(404).json({ error: 'Not found.' }));
+app.use((e, q, r, n) => r.status(e.status || 500).json({ error: e.status === 413 ? 'That is too large.' : 'That request could not be read.' }));
+
+/* ---------- start ---------- */
+await open();
+const AU = (process.env.ADMIN_USER || 'admin123').toLowerCase(), AP = process.env.ADMIN_PASS || 'admin123';
+if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN === '1') {
+  const u = all('users', u => u.username === AU)[0] || { id: uid(), username: AU, name: 'Site owner', country: '', cid: null, observer: false };
+  put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
+}
+const tidy = async () => { try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
+await tidy(); setInterval(tidy, 30 * 6e4).unref();
+await flush();
+const PORT = process.env.PORT || 3000;
+const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`MUNOS is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
+app.locals.persistent = persistent;
+process.on('SIGTERM', async () => { for (const c of clients) c.res.end(); server.close(); await flush().catch(console.error); process.exit(0); });

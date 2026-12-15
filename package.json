@@ -1,0 +1,10 @@
+{
+  "name": "munos",
+  "version": "1.0.0",
+  "description": "MUNOS: live sessions, resolutions, points and notes for Model UN conferences",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node test/smoke.mjs" },
+  "dependencies": { "express": "^5.1.0", "mammoth": "^1.9.0", "pg": "^8.13.0" }
+}
