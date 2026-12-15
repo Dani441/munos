@@ -2,6 +2,8 @@
 import { html, useState, useEffect, D, list, one, me, isChair, com, name, person, delegates, act, when, plural, byTime, csv, save, go, now as serverNow, Icon, Flag, Who, Btn, Seg, Modal, Empty, Field, More, MOTIONS } from '/ui.js';
 import { THRESH, motionVote } from '/rules.js';
 import { DocView } from '/doc.js';
+import { PointsTab, WinnersTab, AwardShow } from '/points.js';
+import { Code } from '/codes.js';
 import { amTitle } from '/resos.js';
 import { NowNext } from '/schedule.js';
 
@@ -44,20 +46,17 @@ function Question({ close }) {
   return html`<${Modal} title="Ask for a vote" close=${close}><form onSubmit=${async e => { e.preventDefault(); if (await act('vote.open', { kind: 'procedural', title: t, threshold: two ? 'twothirds' : 'simple' })) close(); }}><p class="mute">For anything other than a resolution, such as which topic to take first.</p><${Field} l="Question"><input required maxlength="200" value=${t} onInput=${e => setT(e.target.value)} /><//><label class="check"><input type="checkbox" checked=${two} onChange=${e => setTwo(e.target.checked)} />Needs two-thirds</label><div class="end"><${Btn} type="submit" c="pri">Open voting<//></div></form><//>`;
 }
 
-/* ---------- roll call and marking ---------- */
-const CATS = [['speaking', 'Speaking'], ['diplomacy', 'Diplomacy'], ['writing', 'Writing'], ['rules', 'Procedure']];
+/* ---------- roll call, points, winners ---------- */
 export function PeoplePage({ tab = 'roll' }) {
-  const c = com(), ds = delegates(), here = ds.filter(d => ['p', 'pv'].includes(c.roll[d.id])).length, [note, setNote] = useState(null), [by, setBy] = useState('name'), rs = list('resos'), am = list('amends'), mo = list('motions'), did = id => { const a = rs.filter(r => r.by === id && r.status !== 'draft').length, b = am.filter(x => x.by === id).length, d = mo.filter(x => x.from === id).length; return [a && plural(a, 'resolution'), b && plural(b, 'amendment'), d && plural(d, 'motion')].filter(Boolean).join(', '); }, mk = id => one('marks', id) || { s: {}, note: '' }, sum = id => Object.values(mk(id).s).reduce((a, b) => a + b, 0);
-  const exp = () => save(`${c.abbr}-marks.csv`, csv([['Delegation', 'Delegate', 'School', 'Roll', ...CATS.map(x => x[1]), 'Total out of 20', 'Note'], ...ds.map(d => [d.name, d.person, d.school, { p: 'Present', pv: 'Present and voting', a: 'Absent' }[c.roll[d.id]], ...CATS.map(x => mk(d.id).s[x[0]]), sum(d.id), mk(d.id).note])]));
-  return html`<div class="head"><h1>Delegates</h1><${Seg} label="Show" v=${tab} on=${t => { location.hash = '#/people/' + t; }} opts=${[['roll', 'Roll call'], ['marks', 'Marking']]} /></div>
-    ${!ds.length ? html`<${Empty} t="Nobody has signed up for this committee yet." />` : tab === 'roll' ? html`<div class="head"><p><b>${here} of ${ds.length}</b> present${here ? `. Simple majority ${Math.floor(here / 2) + 1}, two-thirds ${Math.ceil(here * 2 / 3)}` : ''}</p><div class="row"><${Btn} c="sm" on=${() => act('roll', { all: true, v: 'p' })}>Mark all present<//><${Btn} c="sm" confirm on=${() => act('roll', { all: true })}>Clear<//></div></div>
-      <div class="rows">${ds.map(d => html`<div class="rw" key=${d.id}><button class="plain" onClick=${() => setNote(d.id)}><${Who} p=${d} sub=${d.person} /></button><${Seg} label=${'Roll call for ' + d.name} v=${c.roll[d.id]} on=${v => act('roll', { uid: d.id, v: c.roll[d.id] === v ? null : v })} opts=${[['p', 'Present'], ['pv', 'Present and voting'], ['a', 'Absent']]} /></div>`)}</div>`
-    : html`<div class="head"><p class="mute">Marks out of 5. Only chairs and organisers see them.</p><div class="row"><${Seg} label="Sort by" v=${by} on=${setBy} opts=${[['name', 'A to Z'], ['total', 'Highest first']]} /><${Btn} c="sm" on=${exp}>Download<//></div></div><div class="marks"><div class="mh"><span>Delegation</span>${CATS.map(x => html`<span>${x[1]}</span>`)}<span>Total</span><span></span></div>${[...ds].sort((a, b) => by === 'total' ? sum(b.id) - sum(a.id) : 0).map(d => { const m = mk(d.id); return html`<div class="mr" key=${d.id}><${Who} p=${d} sub=${[d.person, did(d.id)].filter(Boolean).join('. ')} />${CATS.map(([k, t]) => html`<label><span>${t}</span><select aria-label=${`${t} for ${d.name}`} value=${m.s[k] ?? ''} onChange=${e => act('mark', { uid: d.id, k, v: e.target.value === '' ? null : +e.target.value })}><option value="">–</option>${[0, 1, 2, 3, 4, 5].map(n => html`<option value=${n}>${n}</option>`)}</select></label>`)}<b>${sum(d.id)}</b><button class=${'btn sm' + (m.note ? ' pri' : '')} onClick=${() => setNote(d.id)}>Note</button></div>`; })}</div>`}
-    ${note && html`<${Person} id=${note} text=${mk(note).note} close=${() => setNote(null)} />`}`;
+  const c = com(), ds = delegates(), here = ds.filter(d => ['p', 'pv'].includes(c.roll[d.id])).length, [note, setNote] = useState(null);
+  return html`<div class="head"><h1>Delegates</h1><${Seg} label="Show" v=${tab} on=${t => { location.hash = '#/people/' + t; }} opts=${[['roll', 'Roll call'], ['points', 'Points'], ['winners', 'Winners']]} /></div>
+    ${!ds.length ? html`<${Empty} t="Nobody has signed up for this committee yet." />` : tab === 'points' ? html`<${PointsTab} />` : tab === 'winners' ? html`<${WinnersTab} />` : html`<div class="head"><p><b>${here} of ${ds.length}</b> present${here ? `. Simple majority ${Math.floor(here / 2) + 1}, two-thirds ${Math.ceil(here * 2 / 3)}` : ''}</p><div class="row"><${Btn} c="sm" on=${() => act('roll', { all: true, v: 'p' })}>Mark all present<//><${Btn} c="sm" confirm on=${() => act('roll', { all: true })}>Clear<//></div></div>
+      <div class="rows">${ds.map(d => html`<div class="rw" key=${d.id}><button class="plain" onClick=${() => setNote(d.id)}><${Who} p=${d} sub=${d.person} /></button><${Seg} label=${'Roll call for ' + d.name} v=${c.roll[d.id]} on=${v => act('roll', { uid: d.id, v: c.roll[d.id] === v ? null : v })} opts=${[['p', 'Present'], ['pv', 'Present and voting'], ['a', 'Absent']]} /></div>`)}</div>`}
+    ${note && html`<${Person} id=${note} close=${() => setNote(null)} />`}`;
 }
-function Person({ id, text, close }) {
-  const [t, setT] = useState(text), p = person(id), off = com().muted.includes(id);
-  return html`<${Modal} title=${p.name} close=${close}><form onSubmit=${async e => { e.preventDefault(); if (await act('mark', { uid: id, note: t })) close(); }}>${p.person && html`<p><b>${p.person}</b>, ${p.school}<br /><span class="mute">Username: ${p.username}</span></p>`}<${Field} l="Private note" h="Only chairs and organisers see this."><textarea rows="4" maxlength="2000" value=${t} onInput=${e => setT(e.target.value)}></textarea><//><div class="end"><a class="btn" href=${'#/notes/' + id}>Write to them</a><${Btn} type="submit" c="pri">Save<//></div></form><${More}><${Btn} on=${() => act('note.mute', { uid: id, on: !off })}>${off ? 'Let them send notes again' : 'Stop them sending notes'}<//><${Btn} confirm="Their old password stops working" on=${async () => { if (await act('user.reset', { id })) close(); }}>Make a new password<//><//><//>`;
+function Person({ id, close }) {
+  const p = person(id), off = com().muted.includes(id);
+  return html`<${Modal} title=${p.name} close=${close}><dl class="facts"><dt>Student</dt><dd>${p.person || 'Not named'}</dd>${p.school && html`<dt>School</dt><dd>${p.school}</dd>`}<dt>Login code</dt><dd><${Code} c=${p.code} /></dd></dl><div class="end"><a class="btn" href="#/people/points" onClick=${close}>Points and note</a><a class="btn pri" href=${'#/notes/' + id}>Write to them</a></div><${More}><${Btn} on=${() => act('note.mute', { uid: id, on: !off })}>${off ? 'Let them send notes again' : 'Stop them sending notes'}<//><${Btn} confirm="Their old code stops working" on=${async () => { if (await act('user.code', { id })) close(); }}>Make a new code<//><//><//>`;
 }
 
 /* ---------- projector: the current resolution ---------- */
@@ -71,12 +70,14 @@ function Side({ ballot }) {
 }
 // Delegates follow the debate here. Chairs control it under Resolutions, Debate.
 export function ProjectorPage() {
-  useTick(); const { c, r } = now();
+  useTick(); const { c, r } = now(), aw = c.award?.stage ? c.award : null;
+  if (aw) return html`<div class="head"><h1>Projector</h1></div><div class="awbox"><${AwardShow} title=${c.name} run=${aw.run} win=${aw.stage === 2 ? aw.win : null} /></div>`;
   return html`<div class="head"><h1>Projector</h1>${r && html`<a class="btn" href=${'#/screen/' + c.id} target="_blank"><${Icon} n="screen" />Full screen</a>`}</div>
     ${r ? html`<div class="proj"><header>${r.code}: ${r.title}</header><div><${DocView} f=${r.file} key=${r.file.id} /></div><aside><${Side} ballot /></aside></div>` : html`<${Empty} t="Nothing is being debated right now. The resolution appears here as soon as the chair starts." />`}`;
 }
 export function Screen() {
-  useTick(); const { c, r, v, done } = now(), [z, setZ] = useState(1);
+  useTick(); const { c, r, v, done } = now(), [z, setZ] = useState(1), aw = c.award?.stage ? c.award : null;
+  if (aw) return html`<div class="screen cer"><header><b>${D.mun.name}</b><div class="row"><button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button></div></header><main class="idle"><${AwardShow} title=${c.name} run=${aw.run} win=${aw.stage === 2 ? aw.win : null} /></main></div>`;
   return html`<div class="screen"><header><b>${r ? `${r.code}: ${r.title}` : c.name}</b><div class="row">${r && html`<button class="btn line" aria-label="Smaller" onClick=${() => setZ(Math.max(.5, z - .15))}>A−</button><button class="btn line" aria-label="Larger" onClick=${() => setZ(Math.min(1.6, z + .15))}>A+</button>`}<button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button></div></header>
     ${r ? html`<main><div class="paper"><div style=${`width:${Math.round(z * 100)}%;font-size:${z}em`}><${DocView} f=${r.file} key=${r.file.id} /></div></div><aside><${Side} /></aside></main>` : html`<main class="idle"><div><h1>${D.mun.name}</h1><p>${c.name}</p>${D.mun.schedule && html`<${NowNext} text=${D.mun.schedule} start=${D.mun.start} />`}${(v || done) && html`<${Side} />`}</div></main>`}</div>`;
 }

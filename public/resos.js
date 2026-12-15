@@ -1,6 +1,6 @@
 // Resolutions are uploaded files. This page handles allied countries, review, amendments and the projector.
 import { html, useState, D, list, one, me, isChair, com, name, person, act, toast, upload, when, plural, Icon, Flag, Who, Btn, Seg, Modal, Empty, Field, Tag, PickMany, More, go } from '/ui.js';
-import { DocView } from '/doc.js';
+import { DocView, PrintBtn } from '/doc.js';
 import { ChairResos } from '/chair.js';
 
 // Amendments that still need a decision. Ones on finished resolutions do not.
@@ -44,7 +44,7 @@ function Reso({ id }) {
       ${s === 'approved' && !u.observer && html`<${Btn} c=${'wide' + (mine ? '' : ' pri')} on=${() => setDlg('amend')}>Send an amendment<//>`}
       <div class="allies"><h3>Allied countries</h3><${Who} id=${r.by} sub="Main submitter" />${r.co.map(x => html`<${Who} id=${x.uid} sub=${x.ok ? '' : x.ok === false ? 'Declined' : 'Has not answered'} />`)}</div>
       ${ams.length > 0 && html`<div class="ams"><h3>Your amendments</h3>${ams.map(a => html`<div class="am" key=${a.id}><div><b>${amTitle(a)}</b><p class="mute">${AST[a.status]}</p>${a.status === 'pending' && html`<${Btn} c="sm" on=${() => act('amend.withdraw', { id: a.id })}>Withdraw<//>`}</div></div>`)}</div>`}<${Adopted} rid=${id} />
-      ${mine && (['submitted', 'approved', 'draft', 'withdrawn', 'rejected'].includes(s)) && html`<${More}>${['submitted', 'approved'].includes(s) ? html`<${Btn} confirm on=${() => act('reso.withdraw', { id })}>Withdraw it<//>` : html`<${Btn} c="no" confirm on=${async () => { if (await act('reso.delete', { id })) go('#/resolutions'); }}>Delete it<//>`}<//>`}
+      <${More}><${PrintBtn} f=${r.file} title=${r.title} />${mine && ['submitted', 'approved', 'draft', 'withdrawn', 'rejected'].includes(s) && html`${['submitted', 'approved'].includes(s) ? html`<${Btn} confirm on=${() => act('reso.withdraw', { id })}>Withdraw it<//>` : html`<${Btn} c="no" confirm on=${async () => { if (await act('reso.delete', { id })) go('#/resolutions'); }}>Delete it<//>`}`}<//>
     </aside></div></section>${dlg === 'edit' && html`<${Form} r=${r} close=${() => setDlg(null)} />`}${dlg === 'amend' && html`<${AmendForm} r=${r} close=${() => setDlg(null)} />`}`;
 }
 export const amTitle = a => `${{ add: 'Add', strike: 'Strike', modify: 'Modify' }[a.type]} clause ${a.where}`;

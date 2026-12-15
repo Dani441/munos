@@ -6,9 +6,9 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
-import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, archive, upgrade, Bad } from './lib/logic.js';
+import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
-import { askHost, seeInvite, takeInvite } from './lib/hosts.js';
+import { askHost, seeInvite, takeInvite, site } from './lib/hosts.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -58,19 +58,24 @@ setInterval(() => { for (const [k, f] of fails) if (f.until < Date.now() && f.at
 const dummy = await hash('x');
 const enter = (q, r, id) => { const t = crypto.randomBytes(24).toString('base64url'); put('sess', { id: sha(t), uid: id, at: Date.now() }); cookie(q, r, t, SESS); };
 app.post('/api/login', json, wrap(async (q, r) => {
+  // Everyone inside a MUN types one code. A whole school shares an address, so the limit is on wrong codes only.
+  if (q.body?.code !== undefined) {
+    const key = 'code|' + ip(q), f = fails.get(key); if (f && f.until > Date.now()) return r.status(429).json({ error: 'Too many wrong codes from your network. Wait a few minutes.' });
+    const code = plain(q.body.code), u = code.length >= 4 && all('users', x => x.code === code)[0];
+    if (!u) { const n = (f && f.at > Date.now() - 6e5 ? f.n : 0) + 1; fails.set(key, { n, at: Date.now(), until: n >= 40 ? Date.now() + 5 * 6e4 : 0 }); return r.status(401).json({ error: 'That code does not work. Check it with your chair, MUN director or organiser.' }); }
+    enter(q, r, u.id); await flush(); return r.json({ ok: true });
+  }
   const name = String(q.body?.username || '').trim().toLowerCase(), key = name + '|' + ip(q), f = fails.get(key);
   if (f && f.until > Date.now()) return r.status(429).json({ error: `Too many tries. Wait ${Math.ceil((f.until - Date.now()) / 1000)} seconds.` });
-  const u = all('users', x => x.username === name)[0], ok = await check(q.body?.password ?? '', u?.hash || dummy);
+  const u = all('users', x => x.username === name)[0], ok = await check(q.body?.password ?? '', u?.hash || dummy) && !!u?.hash;
   if (!u || !ok) { const n = (f?.n || 0) + 1; fails.set(key, { n, at: Date.now(), until: n >= 6 ? Date.now() + Math.min(300, 15 * 2 ** (n - 6)) * 1000 : 0 }); return r.status(401).json({ error: 'Wrong username or password.' }); }
   if (u.blocked) return r.status(403).json({ error: 'This account has been blocked by the site owner.' });
-  const as = q.body.as;
-  if (as === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'This is a chair account. Switch to “Chair or organiser” above.', other: 'chair' });
-  if (as === 'chair' && u.role === 'delegate') return r.status(403).json({ error: 'This is a delegate account. Switch to “Delegate” above.', other: 'delegate' });
   fails.delete(key);
   enter(q, r, u.id); await flush(); r.json({ ok: true });
 }));
 app.post('/api/logout', wrap(async (q, r) => { if (q.sid) { del('sess', q.sid); await flush(); kick(); } cookie(q, r, '', 0); r.json({ ok: true }); }));
 app.post('/api/password', auth, json, wrap(async (q, r) => {
+  if (!q.user.hash) throw new Bad('You log in with a code, so there is no password.');
   const { old, next } = q.body || {};
   if (!await check(old ?? '', q.user.hash)) throw new Bad('Your current password is wrong.');
   if (String(next || '').length < 8) throw new Bad('Use at least 8 characters.');
@@ -78,13 +83,14 @@ app.post('/api/password', auth, json, wrap(async (q, r) => {
 }));
 
 /* ---------- the public site ---------- */
-app.get('/api/public', (q, r) => r.json({ in: !!q.user, muns: q.user ? undefined : listed().map(pubMun) }));
+app.get('/api/public', (q, r) => r.json({ in: !!q.user, site: site(), muns: q.user ? undefined : listed().map(pubMun) }));
 app.get('/api/mun/:id', (q, r) => { const m = munPage(q.params.id); m ? r.json(m) : r.status(404).json({ error: 'This MUN is not listed any more.' }); });
 const human = b => { if (b?.url2) throw new Bad('Something went wrong. Please try again.'); }; // a hidden box only bots fill in
 app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24); await askHost(q.body || {}, () => limit(q, 'request', 5, 24)); await flush(); touch(); r.json({ ok: true }); }));
 app.get('/api/invite/:t', wrap((q, r) => r.set('Cache-Control', 'no-store').json(seeInvite(q.params.t))));
 app.post('/api/invite', json, wrap(async (q, r) => { limit(q, 'invite', 60, 1); const id = await takeInvite(q.body || {}); enter(q, r, id); await flush(); touch(); r.json({ ok: true }); }));
-app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join', 120, 1); const cred = await joinMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
+app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join', 120, 1); const cred = joinMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
+app.post('/api/team', json, wrap(async (q, r) => { human(q.body); limit(q, 'team', 20, 24); const cred = joinTeam(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
 
 /* ---------- live updates: one event stream per open tab, sending only what changed ---------- */
 const clients = new Set();
@@ -98,7 +104,7 @@ function push(c) {
 }
 // Only the committee that changed is recalculated. Without an id, everyone is.
 let timer, changed = new Set();
-const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && !['owner', 'host'].includes(u.role) && !ch.has('*') && !ch.has(isAdm(u) ? 'm' + u.mid : u.cid)) continue; try { push(c); } catch (e) { console.error(e); } } }, 60); };
+const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && !['owner', 'host'].includes(u.role) && !ch.has('*') && !ch.has(isAdm(u) || u.role === 'director' ? 'm' + u.mid : u.cid)) continue; try { push(c); } catch (e) { console.error(e); } } }, 60); };
 const kick = () => touch();
 app.get('/api/stream', auth, (q, r) => {
   r.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }); r.flushHeaders(); r.write('retry: 2000\n\n');
@@ -114,7 +120,7 @@ app.post('/api/do', auth, json, wrap(async (q, r) => {
   const b = q.body || {}, a = Object.hasOwn(actions, b.a) ? actions[b.a] : null, u = q.user;
   if (!a) throw new Bad('Unknown action.');
   const [role, fn, flag] = a;
-  if (role === 'owner' && u.role !== 'owner' || role === 'host' && u.role !== 'host' || role === 'admin' && !isAdm(u) || role === 'chair' && u.role === 'delegate' || role === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'Your account cannot do that.' });
+  if (role === 'owner' && u.role !== 'owner' || role === 'host' && u.role !== 'host' || role === 'admin' && !isAdm(u) || role === 'chair' && !isAdm(u) && u.role !== 'chair' || role === 'director' && u.role !== 'director' && !isAdm(u) || role === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'Your account cannot do that.' });
   const m = munOf(u, b.mid); let c = get('coms', isAdm(u) ? b.cid : u.cid); if (c?.mid !== m?.id) c = null;
   if (role !== 'owner' && role !== 'host') {
     if (!m) throw new Bad('Choose a MUN first.');
@@ -131,6 +137,7 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
   const name = path.basename(String(q.query.name || 'file')).replace(/[\x00-\x1f"\\]/g, '').slice(-120), ext = name.split('.').pop().toLowerCase();
   if (!TYPES[ext]) throw new Bad('Use a PDF or a Word file (.docx).');
   if (!Buffer.isBuffer(q.body) || !q.body.length) throw new Bad('That file is empty.');
+  if (q.user.role === 'director') throw new Bad('Only delegates and chairs can upload files.');
   if (q.user.role === 'delegate' && all('files', f => f.by === q.user.id).length >= 40) throw new Bad('You have uploaded too many files. Delete some first.');
   const cm = get('coms', String(q.query.cid || ''))?.mid, mid = q.user.mid || cm && munOf(q.user, cm)?.id === cm && cm || null, m = get('muns', mid), sum = l => l.reduce((n, f) => n + f.size, 0) + q.body.length;
   if (q.user.role !== 'owner' && m?.status !== 'live') throw new Bad('This MUN has not been approved yet.');
@@ -142,7 +149,7 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
   put('files', { id, name, size: q.body.length, type: ext, by: q.user.id, mid, cid: q.user.cid, at: Date.now() }); await flush();
   r.json({ id, name, size: q.body.length, type: ext });
 }));
-const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || u.role === 'host' && get('muns', f.mid)?.host === u.id || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && d.cid === u.cid ).length;
+const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || u.role === 'host' && get('muns', f.mid)?.host === u.id || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && (d.cid === u.cid || u.role === 'director' && f.mid === u.mid)).length;
 const pages = new Map(); // the last few Word files, already turned into HTML
 app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
   const f = get('files', q.params.id); if (!f || !canRead(q.user, f)) return r.status(404).send('That file is not available.');
@@ -184,8 +191,9 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
   put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
 }
 const tidy = async () => { try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
-upgrade(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
-if (!get('meta', 'demo') && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', at: Date.now() }); } // once, so there is something to look at
+upgrade(); giveCodes(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
+const DEMO = 2; // raise this to replace the demo MUNs once on the next start
+if (get('meta', 'demo')?.v !== DEMO && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }
 await flush();
 const PORT = process.env.PORT || 3000;
 const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`MUNdesk is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));

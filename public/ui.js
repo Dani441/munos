@@ -16,7 +16,7 @@ export const one = (k, id) => D[k + '/' + id];
 export const me = () => D.me || {};
 export const isAdm = () => ['admin', 'host', 'owner'].includes(me().role);
 export const isOwner = () => me().role === 'owner';
-export const isChair = () => me().role !== 'delegate';
+export const isChair = () => ['chair', 'admin', 'host', 'owner'].includes(me().role);
 export const com = () => D.com;
 export const person = id => id === 'chair' ? { id, name: 'Chair', country: 'un' } : one('people', id) || { id, name: 'Former delegation', country: '' };
 export const name = id => person(id).name;
@@ -72,8 +72,10 @@ function notify(set, old) {
     if (c === 'motions' && ch && !o) say(`Motion from ${name(v.from)}`, '#/motions');
     if (c === 'votes' && !ch && !v.open && o?.open) say(`${v.title}: ${v.result.pass ? 'passed' : 'failed'}`, '#/motions');
     if (c === 'reqs' && v.status === 'waiting' && !o) say(`${v.school} wants to host a MUN`, '#/schools');
+    if (c === 'teams' && isAdm() && !o) say(`${v.school} signed up`, '#/admin/signups');
+    if (k === 'team' && o && v.ok && !o.ok) toast('The organisers confirmed your school', 'big', '#/team');
     if (c === 'muns' && isOwner() && !o) say(`New MUN: ${v.name}`, '#/muns');
-    if (k === 'mun' && o && v.on && !o.on && !isAdm()) say(ch ? 'The MUN has started' : 'The MUN has started. You can upload resolutions now.', '#/resolutions');
+    if (k === 'mun' && o && v.on && !o.on && !isAdm() && u.role !== 'director') say(ch ? 'The MUN has started' : 'The MUN has started. You can upload resolutions now.', '#/resolutions');
     if (k === 'mun' && o && o.status !== v.status && isAdm() && !isOwner()) say(v.status === 'live' ? 'Your MUN has been approved' : 'Your MUN’s status changed', '#/admin');
   }
 }

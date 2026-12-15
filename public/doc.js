@@ -1,5 +1,5 @@
 // Shows an uploaded PDF or Word file inside the page.
-import { html, useState, useEffect, useRef, kb, Icon } from '/ui.js';
+import { html, useState, useEffect, useRef, kb, Icon, Btn, Modal, plural, delegates, isChair, com } from '/ui.js';
 let lib; const pdf = () => lib ||= import('/vendor/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs'; return m; });
 const KEEP = new Set('P,H1,H2,H3,H4,H5,H6,OL,UL,LI,STRONG,EM,B,I,U,S,SUP,SUB,BR,TABLE,THEAD,TBODY,TR,TD,TH,A'.split(','));
 // The file came from a delegate, so only plain text tags survive.
@@ -21,4 +21,24 @@ export function DocView({ f }) {
 export function FileRow({ f, title, sub, children }) {
   const [o, setO] = useState(false);
   return html`<div class="file"><div class="fr"><${Icon} n="file" /><div><b>${title || f.name}</b><small>${sub || `${f.type === 'pdf' ? 'PDF' : 'Word'}, ${kb(f.size)}`}</small></div><button type="button" class="btn sm" onClick=${() => setO(!o)}>${o ? 'Close' : 'Read'}</button>${children}</div>${o && html`<${DocView} f=${f} /><a href=${'/api/file/' + f.id} target="_blank">${f.type === 'pdf' ? 'Open in a new tab' : 'Download the Word file'}</a>`}</div>`;
+}
+
+/* ---------- printing, as the second choice ---------- */
+async function pagesOf(f) {
+  if (f.type === 'docx') { const { html: h } = await fetch('/api/html/' + f.id).then(r => r.json()), a = clean(h), w = (a.textContent.match(/\S+/g) || []).length; return { n: Math.max(1, Math.ceil(w / 420)), about: true }; }
+  const L = await pdf(), t = L.getDocument({ url: '/api/file/' + f.id, isEvalSupported: false, useWasm: false }), d = await t.promise, n = d.numPages; t.destroy?.(); return { n };
+}
+export function PrintBtn({ f, c = '', title }) {
+  const [open, setOpen] = useState(false);
+  return html`<${Btn} c=${c} on=${() => setOpen(true)}><${Icon} n="print" s=${18} />Print<//>${open && html`<${PrintAsk} f=${f} title=${title} close=${() => setOpen(false)} />`}`;
+}
+function PrintAsk({ f, title, close }) {
+  const [p, setP] = useState(null), n = delegates().length, ch = isChair(); useEffect(() => { pagesOf(f).then(setP, () => setP({})); }, []);
+  const sheets = p?.n ? Math.ceil(p.n / 2) : 0;
+  const go = async () => {
+    if (f.type === 'pdf') { open('/api/file/' + f.id, '_blank', 'noopener'); return close(); }
+    const { html: h } = await fetch('/api/html/' + f.id).then(r => r.json()), box = document.createElement('div'); box.className = 'printdoc word'; box.append(clean(h)); document.body.append(box); addEventListener('afterprint', () => box.remove(), { once: true }); close(); setTimeout(() => window.print(), 80);
+  };
+  return html`<${Modal} title="Do you need it on paper?" close=${close}><div class="eco"><p><b>Everyone can already read ${title ? `“${title}”` : 'this'} on their own screen${ch ? ', and you can put it on the projector' : ' and on the projector'}.</b></p>${sheets > 0 && n > 1 && html`<p>Printing it for all ${n} delegates would use ${p.about ? 'about ' : ''}${plural(sheets * n, 'sheet')} of paper, even double-sided.</p>`}</div>
+    <p class="mute">If you do print, choose double-sided and share copies.</p><div class="end"><${Btn} on=${go}>Print anyway<//><${Btn} c="pri" on=${close}>Keep it on screen<//></div><//>`;
 }

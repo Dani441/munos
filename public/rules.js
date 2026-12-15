@@ -30,3 +30,13 @@ export const PRESETS = {
   'Starter 24': 'us gb fr cn ru de in br za eg sa qa ae ir tr jp kr pk ng ke au ca mx id'.split(' ')
 };
 export const RESO_STATUS = { draft: 'Draft', submitted: 'Submitted', changes: 'Changes needed', approved: 'Approved', passed: 'Passed', failed: 'Failed', rejected: 'Rejected', withdrawn: 'Withdrawn' };
+
+// Points a chair gives during the day. "auto" ones are worked out from what happened in the committee, so nobody has to remember them.
+export const POINTS = { speech: { name: 'Speech', tip: 'A speech for or against' }, question: { name: 'Question', tip: 'A point of information, asked or answered' }, team: { name: 'Teamwork', tip: 'Lobbying, merging, helping others' }, writing: { name: 'Writing', tip: 'Work on clauses and amendments' }, warn: { name: 'Warning', tip: 'Breaking the rules', minus: true } };
+export function autoPoints(id, { resos, amends, motions }) {
+  const l = [];
+  for (const r of resos) if (['approved', 'passed', 'failed'].includes(r.status)) { if (r.by === id) l.push({ t: `Submitted ${r.code}`, v: 3 }); else if (r.co.some(x => x.uid === id && x.ok)) l.push({ t: `Ally on ${r.code}`, v: 1 }); if (r.status === 'passed' && r.by === id) l.push({ t: `${r.code} passed`, v: 2 }); }
+  for (const a of amends) if (a.by === id && a.status === 'passed') l.push({ t: 'Amendment adopted', v: 2 });
+  for (const m of motions) if (m.from === id && m.status === 'accepted') l.push({ t: 'Motion accepted', v: 1 });
+  return l;
+}

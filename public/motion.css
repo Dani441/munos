@@ -55,7 +55,8 @@ details[open]>:not(summary){animation:fade .28s}.more>summary::marker,details>su
 .err{animation:nudge .34s}@keyframes nudge{25%{transform:translateX(-5px)}60%{transform:translateX(4px)}}
 .boot{animation:fade .4s .25s backwards}
 
+.pr{animation:up .3s var(--ease) backwards}.give{animation:fade .22s}.pn .meter i{animation:none}.st,.ways article{animation:up .34s var(--ease) backwards}.ways article+article{animation-delay:.08s}.mx{transition:background .16s,border-color .16s,color .16s}
 /* projector and printing stay calm */
-.screen *:not(strong){animation:none}
+.screen *:not(strong,.show *){animation:none}.aw1{animation:stamp .8s var(--ease) backwards}.aw2:not(.low) .an{animation:up .7s var(--ease) backwards}.aw2 .an:nth-child(2){animation-delay:.25s}.aw2 .an:nth-child(3){animation-delay:.5s}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}.rise,.lhost li,.lhost li>i,.lhost li::before{opacity:1!important;transform:none!important}.lhero>img,.lfloor{transform:none}}
 @media print{*{animation:none!important}.rise{opacity:1!important;transform:none!important}}
