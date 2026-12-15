@@ -109,5 +109,5 @@ html:has(.screen,.loginpage,.pfoot){scrollbar-gutter:auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{body:has(.printdoc)>:not(.printdoc){display:none!important}.printdoc{display:block!important;font-size:12pt;line-height:1.5}.shell,.noprint,.toasts,.top,dialog,dialog::backdrop{display:none!important}body>#app>:not(.printcards){display:none!important}.printcards{display:block!important}.logins{grid-template-columns:1fr 1fr}.login{break-inside:avoid;border-color:#888}}
 .warn.fix{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.warn.fix p{margin:0;font-weight:600}.seen{border:1.5px solid var(--line);border-radius:var(--r);background:var(--pale);padding:16px 18px;display:grid;gap:12px}.seen .sched ol{background:none}.thread .shut{padding:16px 14px;margin:0;border-top:1.5px solid var(--line)}
-.apply .stepper{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:520px){.apply .stepper{gap:6px;grid-template-columns:1fr 1fr 1.5fr 1fr}.apply .stepper button{font-size:12.5px;white-space:nowrap}}
+.apply .stepper{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:520px){.apply .stepper{display:flex;gap:6px}.apply .stepper li{flex:1}.apply .stepper .now{flex:2.6}.apply .stepper button{white-space:nowrap}.apply .stepper li:not(.now) span{display:none}}

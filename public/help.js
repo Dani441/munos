@@ -25,7 +25,7 @@ const G = {
     ['d-notes', 'Pass notes', 'Write to another country or to the chair. The chair may check notes before passing them on.']]],
   organiser: ['For organisers', [
     ['o-ask', 'Ask for an account', 'Press Host a MUN and use your school email address. Once your school is checked, an invite arrives there. Open it and choose a password.'],
-    ['o-new', 'Set up your MUN', 'Fill in four short steps: about, dates, committees, check. It goes on the site straight away, and you get a code for every chair. You can change the dates and the schedule later under Schedule.'],
+    ['o-new', 'Set up your MUN', 'Fill in five short steps: about, dates, signups, committees, check. Under signups you decide who can join: schools, single students or both. It goes on the site straight away, and you get a code for every chair. You can change everything later.'],
     ['o-coms', 'Look after your committees', 'See how many countries have signed up and which committees still need a research report. Press Open to see what the chairs see.'],
     ['o-signups', 'Let schools sign up', 'Send schools the link. Each one appears here with its MUN director. Confirm it, and it can choose its places.'],
     ['o-matrix', 'Hand out countries', 'Countries shows every country and committee in one table. Choose a school and tap its places. Schools can also choose for themselves.'],

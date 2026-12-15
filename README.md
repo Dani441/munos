@@ -76,7 +76,7 @@ Organisers type the schedule under **Schedule**, next to the dates, and see what
 
 A school signs up once. Its MUN director says how many students are coming and gets a code. The organiser confirms the school, then either side fills in the country table. The director types a name next to each place and the student's code appears.
 
-Students can also sign up alone. Organisers decide under **Signups** who can sign up, whether schools choose their own countries, whether schools need confirming, and the most places for one school.
+Students can also sign up alone. Organisers decide while setting up the MUN, and later under **Signups**, who can sign up, whether schools choose their own countries, whether schools need confirming, and the most places for one school.
 
 Every MUN has a time when signups open and a time when they close. Signups always end when the organiser presses **Start the MUN**, or when the first day begins if that comes first. After that only organisers can add people. A closing time after the start of the first day is refused, with the latest possible time.
 
