@@ -38,7 +38,7 @@ function ReportBtn() {
 export function HomePage({ tab = 'today' }) {
   const m = D.mun, c = com(), u = me(), ch = isChair(), ds = delegates(), n = daysTo(m.start), got = c.seats.filter(x => ds.some(d => d.name.toLowerCase() === x.n.toLowerCase())).length, here = ds.filter(d => ['p', 'pv'].includes(c.roll[d.id])).length;
   return html`<div class="band"><div>${ch ? html`<div class="who1"><h1>${c.name}</h1><p>${m.name}. ${got} of ${c.seats.length} countries signed up${here ? `, ${here} present` : ''}.</p></div>` : html`<div class="who1"><div class="placard"><${Flag} c=${u.country} w=${76} /><b>${u.name}</b></div><p>${c.name}, ${m.name}</p></div>`}
-      ${n > 0 ? html`<div class="nn"><div><small>${fmtDates(m.start, m.end)}</small><b class="big">${plural(n, 'day')} to go</b></div></div>` : html`<${NowNext} text=${m.schedule} start=${m.start} />`}</div></div>
+      ${n > 0 ? html`<div class="nn"><div><small>${fmtDates(m.start, m.end)}</small><b class="big">${m.on ? 'Ongoing' : `${plural(n, 'day')} to go`}</b></div></div>` : html`<${NowNext} text=${m.schedule} start=${m.start} />`}</div></div>
     <div class="homein"><${Seg} label="Section" v=${tab} on=${t => go('#/home/' + t)} opts=${[['today', 'Today'], ['research', 'Research'], ['committee', 'Committee']]} />
     ${tab === 'research' ? html`<${Research} />` : tab === 'committee' ? html`<${Committee} />` : html`<${Today} />`}</div>`;
 }

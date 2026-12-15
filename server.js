@@ -1,4 +1,5 @@
 import http from 'http';
+import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
@@ -23,6 +24,8 @@ app.use((q, r, n) => {
 app.get('/healthz', (q, r) => r.send('ok'));
 // The link organisers send to schools. Plain, because some apps cut off everything after a #.
 app.get('/mun/:id', (q, r) => r.redirect('/#/mun/' + encodeURIComponent(q.params.id)));
+const home = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8'); // link previews need the full address of their picture
+app.get(['/', '/index.html'], (q, r) => r.set('Cache-Control', 'no-cache').type('html').send(home.replaceAll('%ORIGIN%', /^[\w.:-]+$/.test(q.get('host') || '') ? `${q.protocol}://${q.get('host')}` : '')));
 app.use(express.static(path.join(root, 'public'), { setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
 
 /* ---------- sessions ---------- */

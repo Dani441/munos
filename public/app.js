@@ -11,8 +11,8 @@ import { SchoolsPage, NewMun } from '/schools.js';
 function Login({ to }) {
   const [as, setAs] = useState(to === 'chair' ? 'chair' : 'delegate'), [u, setU] = useState(''), [p, setP] = useState(''), [err, setErr] = useState(''), [show, setShow] = useState(false);
   const go = async e => { e.preventDefault(); setErr(''); try { await api('login', { username: u, password: p, as }); boot(); } catch (x) { setErr(x.message); if (x.other) setAs(x.other), setErr(`This is a ${x.other} account, so we switched the button above. Press Log in again.`); } };
-  return html`<div class="loginpage"><${Hall} />
-    <main><a class="logo" href="#/" aria-label="Comity home"><${Logo} /></a><h1>Log in</h1>
+  return html`<div class="loginpage"><div class="lside" aria-hidden="true"><${Hall} /><span class="logo"><${Logo} s=${52} /></span></div>
+    <main><a class="lback" href="#/"><${Icon} n="left" s=${18} />Back to the site</a><a class="logo" href="#/" aria-label="Comity home"><${Logo} /></a><h1>Log in</h1>
     <form onSubmit=${go}><${Seg} label="Log in as" v=${as} on=${setAs} opts=${[['delegate', 'Delegate'], ['chair', 'Chair or organiser']]} /><${Field} l=${as === 'chair' ? 'Username or email' : 'Username'}><input required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value=${u} onInput=${e => setU(e.target.value)} /><//><${Field} l="Password"><span class="pw"><input required type=${show ? 'text' : 'password'} autocomplete="current-password" autocapitalize="none" spellcheck="false" value=${p} onInput=${e => setP(e.target.value)} /><button type="button" onClick=${() => setShow(!show)}>${show ? 'Hide' : 'Show'}</button></span><//>
       ${err && html`<p class="err" role="alert">${err}</p>`}<${LoginBtn} /></form><p class="mute">${as === 'chair' ? html`Chairs get their login from the organisers. Organisers log in with their email address. Lost your password? <a href="#/apply">Ask for a new invite</a>.` : html`You got your login when you signed up. If you lost it, ask your chair. New here? <a href="#/muns">Find a MUN</a>.`}</p></main></div>`;
 }

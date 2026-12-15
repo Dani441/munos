@@ -58,7 +58,7 @@ Delegates cannot upload resolutions until the organiser presses **Start the MUN*
 
 ## The How it works page
 
-Its pictures come from the demo MUN. After changing the design, run `python3 test/shots.py` to take them again.
+Its pictures come from the demo MUN. After changing the design, run `python3 test/shots.py` to take them again. The horseshoe of flags, the browser icons and the link preview picture are drawn by `python3 test/art.py`.
 
 ## Deleting finished MUNs
 

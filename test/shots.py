@@ -19,7 +19,7 @@ try:
         def shot(p, n, path=None, wait=None):
             if path: p.goto(B + '/#/' + path)
             if wait: p.wait_for_selector(wait)
-            p.wait_for_timeout(700); p.evaluate("document.querySelectorAll('.toasts').forEach(t=>t.style.display='none')")
+            p.wait_for_timeout(700); p.add_style_tag(content='html{scrollbar-gutter:auto!important}::-webkit-scrollbar{display:none}'); p.wait_for_timeout(250); p.evaluate("document.querySelectorAll('.toasts').forEach(t=>t.style.display='none')")
             Image.open(io.BytesIO(p.screenshot())).convert('RGB').save(out / (n + '.webp'), quality=80)
         c, d, g = user('chair'), user('delegate', False), user('organiser')
         shot(d, 'd-proj', 'projector', '.proj canvas')
