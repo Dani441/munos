@@ -1,12 +1,12 @@
 # MUNOS
 
-A website that lists Model UN conferences, registers delegates and runs the sessions live: speakers, points, notes, resolutions and voting.
+A website for the paperwork of Model UN: signups, research reports, resolutions, amendments, notes, motions, voting, roll call and marking. It does not run the debate itself.
 
 | Who | What they do |
 | --- | --- |
 | Site owner | You. Approves or rejects every MUN before it is listed. |
 | Organiser | Applies to list a MUN, manages its committees and accounts, hands out chair logins. |
-| Chair | Uploads research reports and runs one committee. |
+| Chair | Uploads research reports, reviews resolutions, checks notes, opens votes, takes the roll and marks one committee. |
 | Delegate | Registers for a country and gets a login straight away. |
 
 ## Put it online for free
@@ -34,14 +34,14 @@ The site does not send emails. You see new requests when you log in, and organis
 
 A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days are counted in UTC. Organisers can download a record first, under MUN details.
 
-Rejected requests are deleted after 14 days. Each MUN can store 60 MB of files.
+Rejected requests are deleted after 14 days. Files must be PDF or Word (.docx), 5 MB at most. Each MUN can store 60 MB.
 
 ## On the day
 
 - A free Render server sleeps after 15 minutes without visitors and takes about a minute to wake. Open the site a few minutes before you start. It stays awake while anyone has it open.
 - Do not push new code during a session. The site restarts when you do.
 - Download a backup now and then: log in as the owner, then MUNs, Download backup. Uploaded files are not included.
-- Projector: press Projector view on the chair's Floor page, then Full screen.
+- Projector: open a resolution and press Show on the projector. Then press Projector on the chair's Home page. It shows the resolution file, the current amendment and vote results.
 
 ## Settings
 
@@ -64,4 +64,4 @@ Run one copy of the server at a time. It keeps the live session in memory and wr
 
 ## Credits
 
-Flags from flag-icons (MIT). Fonts: Schibsted Grotesk and Source Serif 4 (SIL Open Font License). Interface built with Preact and htm.
+Flags from flag-icons (MIT). Fonts: Schibsted Grotesk and Source Serif 4 (SIL Open Font License). Interface built with Preact and htm. PDFs are shown with PDF.js (Apache 2.0).

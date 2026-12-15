@@ -6,7 +6,6 @@ import express from 'express';
 import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, applyMun, joinMun, archive, Bad } from './lib/logic.js';
-import { parseResolution } from './lib/parse.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -70,11 +69,10 @@ app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join
 
 /* ---------- live updates: one event stream per open tab, sending only what changed ---------- */
 const clients = new Set();
-const online = id => { for (const c of clients) if (c.uid === id) return true; return false; };
 function push(c) {
   const u = get('users', c.uid);
   if (!u || !get('sess', c.sid)) { c.res.write('event: bye\ndata: {}\n\n'); c.res.end(); clients.delete(c); return; }
-  const cid = isAdm(u) ? c.cid : u.cid, v = view(u, cid, c.mid, online), set = {}, gone = []; let n = 0;
+  const cid = isAdm(u) ? c.cid : u.cid, v = view(u, cid, c.mid), set = {}, gone = []; let n = 0;
   for (const k in v) { const s = JSON.stringify(v[k]); if (c.last.get(k) !== s) { c.last.set(k, s); set[k] = v[k]; n++; } }
   for (const k of c.last.keys()) if (!(k in v)) { c.last.delete(k); gone.push(k); n++; }
   if (n || c.first) { c.res.write(`data: ${JSON.stringify({ now: Date.now(), set, del: gone, first: c.first || undefined })}\n\n`); c.first = false; }
@@ -86,8 +84,8 @@ const kick = () => touch();
 app.get('/api/stream', auth, (q, r) => {
   r.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }); r.flushHeaders(); r.write('retry: 2000\n\n');
   const c = { res: r, uid: q.user.id, sid: q.sid, cid: String(q.query.cid || '') || null, mid: String(q.query.mid || '') || null, last: new Map(), first: true };
-  const here = online(c.uid); clients.add(c); push(c); if (!here) touch(q.user.cid || 'm' + q.user.mid);
-  q.on('close', () => { clients.delete(c); if (!online(c.uid)) touch(q.user.cid || 'm' + q.user.mid); });
+  clients.add(c); push(c);
+  q.on('close', () => clients.delete(c));
 });
 setInterval(() => { for (const c of clients) c.res.write(': hi\n\n'); }, 20000).unref();
 app.post('/api/ping', auth, (q, r) => r.json({ now: Date.now() })); // keeps a free server awake while anyone is logged in
@@ -109,31 +107,30 @@ app.post('/api/do', auth, json, wrap(async (q, r) => {
 }));
 
 /* ---------- files ---------- */
-const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', odt: 'application/vnd.oasis.opendocument.text', txt: 'text/plain; charset=utf-8', rtf: 'application/rtf' };
+const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit: '5mb' })(q, r, e => e ? r.status(413).json({ error: 'Files can be 5 MB at most.' }) : n()), wrap(async (q, r) => {
   const name = path.basename(String(q.query.name || 'file')).replace(/[\x00-\x1f"\\]/g, '').slice(-120), ext = name.split('.').pop().toLowerCase();
-  if (!TYPES[ext]) throw new Bad('Use a PDF, Word, ODT, RTF or text file.');
+  if (!TYPES[ext]) throw new Bad('Use a PDF or a Word file (.docx).');
   if (!Buffer.isBuffer(q.body) || !q.body.length) throw new Bad('That file is empty.');
   if (q.user.role === 'delegate' && all('files', f => f.by === q.user.id).length >= 40) throw new Bad('You have uploaded too many files. Delete some first.');
   const mid = q.user.mid || get('coms', String(q.query.cid || ''))?.mid || null, m = get('muns', mid), sum = l => l.reduce((n, f) => n + f.size, 0) + q.body.length;
   if (q.user.role !== 'owner' && m?.status !== 'live') throw new Bad('This MUN has not been approved yet.');
   if (sum(all('files', f => f.mid === mid)) > 60e6) throw new Bad('This MUN has used its 60 MB of file space. Delete some files first.');
   if (sum(all('files')) > 800e6) throw new Bad('The server’s file space is full. Tell the site owner.');
-  let text = '';
-  if (ext === 'txt') text = q.body.toString('utf8');
-  if (ext === 'docx') text = await mammoth.extractRawText({ buffer: q.body }).then(x => x.value, () => { throw new Bad('That Word file could not be opened.'); });
-  text = text.replace(/\n{3,}/g, '\n\n').slice(0, 1e5);
+  if (ext === 'pdf' && !q.body.subarray(0, 1024).includes('%PDF')) throw new Bad('That file is not a real PDF.');
+  if (ext === 'docx') await mammoth.extractRawText({ buffer: q.body }).catch(() => { throw new Bad('That Word file could not be opened.'); });
   const id = uid(); await putFile(id, q.body);
-  put('files', { id, name, size: q.body.length, type: ext, by: q.user.id, mid, cid: q.user.cid, hasText: !!text, at: Date.now() });
-  if (text) put('ftext', { id, text }); await flush();
-  r.json({ id, name, size: q.body.length, type: ext, text: !!text, parsed: text && q.query.parse ? parseResolution(text) : undefined });
+  put('files', { id, name, size: q.body.length, type: ext, by: q.user.id, mid, cid: q.user.cid, at: Date.now() }); await flush();
+  r.json({ id, name, size: q.body.length, type: ext });
 }));
-const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && d.cid === u.cid && d.shared).length;
-app.get(['/api/file/:id', '/api/filetext/:id'], auth, wrap(async (q, r) => {
+const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && d.cid === u.cid ).length;
+const pages = new Map(); // the last few Word files, already turned into HTML
+app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
   const f = get('files', q.params.id); if (!f || !canRead(q.user, f)) return r.status(404).send('That file is not available.');
-  r.set('Cache-Control', 'private, no-store');
-  if (q.path.includes('filetext')) return r.json({ text: get('ftext', f.id)?.text || '' });
+  r.set('Cache-Control', 'private, max-age=3600'); const html = q.path.startsWith('/api/html') && f.type === 'docx';
+  if (html && pages.has(f.id)) return r.json({ html: pages.get(f.id) });
   const d = await getFile(f.id); if (!d) return r.status(404).send('That file is no longer stored.');
+  if (html) { const h = (await mammoth.convertToHtml({ buffer: d }, { convertImage: mammoth.images.imgElement(async () => ({ src: '' })) })).value; pages.set(f.id, h); if (pages.size > 12) pages.delete(pages.keys().next().value); return r.json({ html: h }); }
   r.set({ 'Content-Type': TYPES[f.type], 'Content-Disposition': `${f.type === 'pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
   r.send(d);
 }));

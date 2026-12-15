@@ -1,7 +1,7 @@
-import { html, render, useState, useEffect, S, D, setRedraw, draw, connect, switchCom, api, toast, me, isChair, isAdm, isOwner, switchMun, com, list, one, name, person, muted, Icon, Flag, Who, daysTo, Btn, Seg, Modal, Field, Toasts } from '/ui.js';
-import { FloorPage, FloorBar, PointsPage, VotingPage, PeoplePage, VoteSheet, Screen } from '/floor.js';
+import { html, render, useState, useEffect, S, D, setRedraw, draw, connect, switchCom, api, toast, me, isChair, isAdm, isOwner, switchMun, com, list, one, name, person, Icon, Flag, Who, daysTo, Btn, Seg, Modal, Field, Toasts } from '/ui.js';
+import { VotingPage, PeoplePage, Screen } from '/session.js';
 import { ResosPage } from '/resos.js';
-import { NotesPage, DocsPage, RulesPage, SettingsPage, AdminPage, HomePage, MunsPage, Creds } from '/pages.js';
+import { NotesPage, AdminPage, HomePage, MunsPage, Creds } from '/pages.js';
 
 import { Site, Hall } from '/site.js';
 
@@ -21,38 +21,32 @@ function Password({ close }) {
 }
 
 /* ---------- shell ---------- */
-const NAMES = { home: 'Home', muns: 'MUNs', floor: 'Floor', points: 'Points', resolutions: 'Resolutions', notes: 'Notes', voting: 'Voting', people: 'Delegations', documents: 'Documents', rules: 'Rules', settings: 'Settings', admin: 'Organise' };
+const NAMES = { muns: 'MUNs', admin: 'Organise', home: 'Home', resolutions: 'Resolutions', voting: 'Voting', notes: 'Notes', people: 'Delegates' };
 function badges() {
-  const ch = isChair(), u = me(), my = ch ? 'chair' : u.id, b = {};
+  const ch = isChair(), u = me(), b = { admin: list('panel').length, muns: list('muns', m => m.status === 'pending').length };
   if (com()) {
-    b.points = list('points', p => ch ? p.status === 'pending' : !p.motion && p.from !== u.id && (p.fwd || p.to) === u.id && ['accepted', 'forwarded'].includes(p.status)).length;
-    b.notes = list('notes', n => n.to === my && !n.read && n.status === 'delivered' || ch && n.status === 'pending').length;
-    b.resolutions = list('resos', r => ch ? r.status === 'submitted' : r.by === u.id && r.status === 'changes' || r.co.some(x => x.uid === u.id && x.ok === null)).length + (ch ? list('amends', a => a.status === 'pending').length : 0);
-    b.voting = list('votes', v => v.open && (ch || !v.ballots[u.id] && v.elig.includes(u.id))).length;
+    b.resolutions = ch ? list('resos', r => r.status === 'submitted').length + list('amends', a => a.status === 'pending').length : list('resos', r => r.by === u.id && r.status === 'changes' || r.co.some(x => x.uid === u.id && x.ok === null)).length;
+    b.voting = list('votes', v => v.open && (ch || !v.ballots[u.id] && v.elig.includes(u.id))).length + (ch ? list('motions', m => m.status === 'pending').length : 0);
+    b.notes = list('notes', n => n.to === (ch ? 'chair' : u.id) && !n.read && n.status === 'delivered' || ch && n.status === 'pending').length;
   }
-  b.admin = list('panel').length; b.muns = list('muns', m => m.status === 'pending').length; return b;
+  return b;
 }
 function App() {
-  const [, f] = useState(0), [more, setMore] = useState(false); setRedraw(() => f(x => x + 1));
+  const [, f] = useState(0), [menu, setMenu] = useState(false); setRedraw(() => f(x => x + 1));
   const route = () => location.hash.replace(/^#\/?/, '').split('/'), [r, setR] = useState(route());
-  useEffect(() => { const h = () => { setR(route()); setMore(false); scrollTo(0, 0); }; addEventListener('hashchange', h); setR(route()); return () => removeEventListener('hashchange', h); }, []);
+  useEffect(() => { const h = () => { setR(route()); setMenu(false); scrollTo(0, 0); }; addEventListener('hashchange', h); setR(route()); return () => removeEventListener('hashchange', h); }, []);
   if (S.pub) return html`<${Site} r=${r} Login=${Login} />`;
   if (!S.ready) return html`<p class="boot">Opening MUNOS…</p>`;
   const u = me(), ch = isChair(), adm = isAdm(), own = isOwner(), m = D.mun, c = com(), b = badges(), n = Object.values(b).reduce((a, x) => a + x, 0); document.title = (n ? `(${n}) ` : '') + 'MUNOS' + (c ? ' ' + c.abbr : '');
   if (r[0] === 'screen' && ch) { if (adm && r[1] && S.cid !== r[1] && one('coms', r[1])) { setTimeout(() => switchCom(r[1])); return null; } if (c) return html`<${Screen} />`; }
-  const hold = m && m.status !== 'live' && !own, nav = ['muns', 'home', 'floor', 'points', 'resolutions', 'notes', 'voting', ...(ch ? ['people'] : []), 'documents', 'rules', ...(ch ? ['settings'] : []), ...(adm && m ? ['admin'] : [])].filter(k => k === 'muns' ? own : c && !(hold && adm) || ['rules', 'admin'].includes(k));
-  let p = nav.includes(r[0]) ? r[0] : own && !m ? 'muns' : adm ? 'admin' : c ? daysTo(m.start) > 0 || c.session.mode === 'closed' ? 'home' : 'floor' : 'none';
-  const page = { home: () => html`<${HomePage} />`, muns: () => html`<${MunsPage} />`, floor: () => html`<${FloorPage} />`, points: () => html`<${PointsPage} />`, resolutions: () => html`<${ResosPage} id=${r[1]} sub=${r[2]} />`, notes: () => html`<${NotesPage} id=${r[1]} />`, voting: () => html`<${VotingPage} />`, people: () => html`<${PeoplePage} />`, documents: () => html`<${DocsPage} />`, rules: () => html`<${RulesPage} />`, settings: () => html`<${SettingsPage} key=${c?.id} />`, admin: () => html`<${AdminPage} tab=${r[1]} />`, none: () => html`<section class="panel hot"><h2>${hold ? 'This MUN is paused' : 'Nothing to show yet'}</h2><p>${hold ? 'It will be back when the site owner resumes it. Ask your organisers for news.' : 'Your account is not in a committee. Ask your organisers.'}</p></section>` }[p];
-  const link = k => html`<a key=${k} href=${'#/' + k} aria-current=${p === k ? 'page' : undefined}><${Icon} n=${k} /><span>${NAMES[k]}</span>${b[k] > 0 && html`<i class="n">${b[k]}</i>`}</a>`, main = nav.slice(0, 4), rest = nav.slice(4);
-  return html`<div class="shell"><aside><div class="brand"><b>MUNOS</b><small>${m ? m.name : 'All MUNs'}</small></div>
-      ${adm ? !hold && list('coms').length > 0 && html`<select class="comsel" aria-label="Committee" value=${c?.id || ''} onChange=${e => { switchCom(e.target.value); if (['admin', 'muns'].includes(p)) location.hash = '#/floor'; }}><option value="">Choose a committee</option>${list('coms').sort((a, b) => a.at - b.at).map(x => html`<option value=${x.id}>${x.abbr}</option>`)}</select>` : c && html`<p class="comname">${c.abbr}</p>`}
-      <nav aria-label="Main">${nav.map(link)}</nav><${UserBox} /></aside>
-    <div class="col">${!S.live && html`<p class="off" role="status">Connection lost. Reconnecting…</p>`}${c && p !== 'floor' && html`<${FloorBar} />`}<main key=${p + (c?.id || '')}>${page()}</main></div>
-    <nav class="tabs" aria-label="Main">${main.map(link)}<button aria-expanded=${more} onClick=${() => setMore(!more)}><${Icon} n="more" /><span>More</span>${rest.some(k => b[k] > 0) && html`<i class="n">${rest.reduce((a, k) => a + (b[k] || 0), 0)}</i>`}</button></nav>
-    ${more && html`<div class="moremenu" onClick=${() => setMore(false)}><div onClick=${e => e.stopPropagation()}>${adm && !hold && list('coms').length > 0 && html`<select aria-label="Committee" value=${c?.id || ''} onChange=${e => { switchCom(e.target.value); location.hash = '#/floor'; }}><option value="">Choose a committee</option>${list('coms').map(x => html`<option value=${x.id}>${x.abbr}</option>`)}</select>`}${rest.map(link)}<${UserBox} /></div></div>`}</div>
-    <${VoteSheet} />${S.creds && html`<${Creds} r=${S.creds} close=${() => { S.creds = null; draw(); }} />`}${S.pw && html`<${Password} close=${() => { S.pw = false; draw(); }} />`}<${Toasts} />`;
+  const hold = m && m.status !== 'live' && !own, nav = [...(own ? ['muns'] : []), ...(adm && m ? ['admin'] : []), ...(c && !(hold && adm) ? ['home', 'resolutions', 'voting', 'notes', ...(ch ? ['people'] : [])] : [])];
+  const p = nav.includes(r[0]) ? r[0] : nav[0] || 'none';
+  const page = { home: () => html`<${HomePage} />`, muns: () => html`<${MunsPage} />`, resolutions: () => html`<${ResosPage} id=${r[1]} />`, notes: () => html`<${NotesPage} id=${r[1]} />`, voting: () => html`<${VotingPage} />`, people: () => html`<${PeoplePage} tab=${r[1]} />`, admin: () => html`<${AdminPage} tab=${r[1]} />`, none: () => html`<section class="panel hot"><h2>${hold ? 'This MUN is paused' : 'Nothing to show yet'}</h2><p>${hold ? 'It will be back when the site owner resumes it. Ask your organisers for news.' : 'Your account is not in a committee. Ask your organisers.'}</p></section>` }[p];
+  const link = k => html`<a key=${k} href=${'#/' + k} aria-current=${p === k ? 'page' : undefined}>${NAMES[k]}${b[k] > 0 && html`<i class="n">${b[k]}</i>`}</a>`;
+  return html`<div class="shell"><header class="top bar"><a class="logo" href="#/">MUNOS</a>${adm && !hold && list('coms').length > 0 ? html`<select aria-label="Committee" value=${c?.id || ''} onChange=${e => { switchCom(e.target.value); location.hash = e.target.value ? '#/home' : '#/admin'; }}><option value="">Choose a committee</option>${list('coms').sort((a, b) => a.at - b.at).map(x => html`<option value=${x.id}>${x.abbr}</option>`)}</select>` : html`<span>${c ? c.abbr : ''}</span>`}<button class="acct" aria-expanded=${menu} onClick=${() => setMenu(!menu)}>${u.role === 'delegate' && html`<${Flag} c=${u.country} w=${24} />`}${u.name}</button>${menu && html`<div class="menu"><button onClick=${() => { setMenu(false); S.pw = true; draw(); }}>Change password</button><button onClick=${async () => { await api('logout').catch(() => {}); try { localStorage.removeItem('munos-cid'); localStorage.removeItem('munos-mid'); } catch {} location.href = '/'; }}>Log out</button></div>`}</header>
+    ${nav.length > 1 && html`<nav class="nav" aria-label="Main">${nav.map(link)}</nav>`}${!S.live && html`<p class="off" role="status">Connection lost. Reconnecting…</p>`}<main class="main" key=${p + (c?.id || '')}>${page()}</main></div>
+    ${S.creds && html`<${Creds} r=${S.creds} close=${() => { S.creds = null; draw(); }} />`}${S.pw && html`<${Password} close=${() => { S.pw = false; draw(); }} />`}<${Toasts} />`;
 }
-const UserBox = () => { const u = me(); return html`<div class="userbox"><${Who} p=${u.role === 'delegate' ? u : { ...u, country: 'un' }} sub=${{ owner: 'Site owner', admin: 'Organiser', chair: 'Chair', delegate: u.observer ? 'Observer' : 'Delegate' }[u.role]} /><div class="row"><button onClick=${() => { S.pw = true; draw(); }}>Password</button><button onClick=${() => { try { localStorage.setItem('munos-mute', muted() ? '0' : '1'); } catch {} draw(); }}>${muted() ? 'Sound off' : 'Sound on'}</button><button onClick=${async () => { await api('logout').catch(() => {}); try { localStorage.removeItem('munos-cid'); localStorage.removeItem('munos-mid'); } catch {} location.href = '/'; }}>Log out</button></div></div>`; };
 
 S.boot = boot;
 async function boot() {
