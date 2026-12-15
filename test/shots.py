@@ -22,7 +22,7 @@ try:
         c, d, g, g2, t2 = (user(x) for x in ('CHAIR', 'DELEGATE', 'ORGANISER', 'ORGANISER2', 'SCHOOL2'))
         shot(d, 'd-proj', 'projector', '.proj canvas')
         c.goto(B + '/#/resolutions/debate'); c.click('.live .more summary'); c.click('text=Cancel this vote'); c.click('.ask'); c.wait_for_selector('.ams')
-        shot(d, 'd-home', 'home/today', '.hcols'); shot(d, 'd-reso', 'resolutions'); d.click('text=Teaching digital'); shot(d, 'd-reso', wait='.word')
+        shot(d, 'd-home', 'home/today', '.hcols'); shot(d, 'd-reso', 'resolutions'); d.click('text=Training teachers'); shot(d, 'd-reso', wait='.word')
         d.goto(B + '/#/resolutions'); d.click('text=Upload a resolution'); shot(d, 'd-upload', wait='dialog'); d.click('dialog [aria-label=Close]')
         d.goto(B + '/#/notes'); d.click('.threads a >> text=Kenya'); shot(d, 'd-notes', wait='.msg')
         shot(c, 'c-home', 'home/today', '.todo'); shot(c, 'c-roll', 'people/roll', '.rw'); c.goto(B + '/#/people/points'); c.click('text=Most points'); c.click('.pr >> text=Kenya'); shot(c, 'c-points', wait='.give'); shot(c, 'c-review', 'resolutions/review', '.word'); shot(c, 'c-motions', 'motions', '.pt'); shot(c, 'c-notes', 'notes', '.cards .pt')

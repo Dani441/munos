@@ -192,7 +192,7 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
 }
 const tidy = async () => { try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
 upgrade(); giveCodes(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
-const DEMO = 2; // raise this to replace the demo MUNs once on the next start
+const DEMO = 3; // raise this to replace the demo MUNs once on the next start
 if (get('meta', 'demo')?.v !== DEMO && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }
 await flush();
 const PORT = process.env.PORT || 3000;
