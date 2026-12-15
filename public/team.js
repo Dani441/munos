@@ -1,5 +1,5 @@
 // School teams: the country matrix, signing up a school, and the page its MUN director works from.
-import { html, useState, useEffect, useRef, S, D, me, list, one, act, api, draw, go, plural, when, fmtDates, daysTo, csv, save, Icon, Flag, Btn, Seg, Modal, Empty, Field, More } from '/ui.js';
+import { html, useState, useEffect, useRef, S, D, me, list, one, act, api, draw, go, plural, when, fmtDates, daysTo, csv, save, Icon, Flag, Btn, Seg, Modal, Empty, Field, Form, More } from '/ui.js';
 import { Code, copy, pretty, loginLink } from '/codes.js';
 import { FileRow } from '/doc.js';
 import { NowNext, Schedule } from '/schedule.js';
@@ -17,18 +17,18 @@ export function Matrix({ coms, cell }) {
 
 /* ---------- a MUN director signs up a school ---------- */
 export function TeamForm({ m, close }) {
-  const [f, setF] = useState({ school: '', person: '', email: '', size: 6, note: '', code: '', url2: '' }), [err, setErr] = useState(''), b = k => ({ value: f[k], onInput: e => setF({ ...f, [k]: e.target.value }) });
-  const send = async e => {
-    e.preventDefault(); setErr('');
+  const [f, setF] = useState({ school: '', person: '', email: '', size: Math.min(6, m.max), note: '', code: '', url2: '' }), [err, setErr] = useState(''), b = k => ({ value: f[k], onInput: e => setF({ ...f, [k]: e.target.value }) });
+  const send = async () => {
+    setErr('');
     try {
       const r = await api('team', { ...f, mid: m.id }); close();
       S.creds = { creds: [r.cred], title: `${r.cred.school} is signed up`, intro: m.vet ? 'This is your code as MUN director. The organisers confirm your school first. Log in with the code to see when they have, then choose countries and add your students.' : 'This is your code as MUN director. Log in with it at any time to choose countries and add your students.', next: 'I saved it. Go to my team', go: () => { try { localStorage.removeItem('munos-cid'); localStorage.removeItem('munos-mid'); } catch {} go('#/team'); S.creds = null; if (S.ready) location.reload(); else S.boot(); } }; draw();
     } catch (er) { setErr(er.message); }
   };
-  return html`<${Modal} title="Sign up your school" close=${close}><form onSubmit=${send}><p>For the teacher or student who runs your school’s MUN team. You get one code, and add your students afterwards.</p>
+  return html`<${Modal} title="Sign up your school" close=${close}><${Form} on=${send}><p>For the teacher or student who runs your school’s MUN team. You get one code, and add your students afterwards.</p>
     <${Field} l="School"><input required maxlength="120" autocomplete="organization" ...${b('school')} /><//><div class="inline"><${Field} l="Your name"><input required maxlength="80" autocomplete="name" ...${b('person')} /><//><${Field} l="Your email"><input required type="email" maxlength="120" autocomplete="email" ...${b('email')} /><//></div>
     <${Field} l="How many students?" h=${`${m.max} at most for each school. You do not need their names yet.`}><input required type="number" min="1" max=${m.max} ...${b('size')} /><//>${m.code && html`<${Field} l="Signup code" h="The organisers gave this to your school."><input required maxlength="30" ...${b('code')} /><//>`}<${Field} l="Message to the organisers (optional)"><textarea rows="2" maxlength="500" placeholder="Countries you would like, experience, questions" ...${b('note')}></textarea><//>
-    ${S.ready && html`<p class="warn">You are logged in as <b>${me().name}</b>. Signing up logs you out of that account.</p>`}<${Trap} v=${f.url2} on=${b('url2').onInput} /><p class="mute">Only the organisers see your email address. Read the <a href="#/privacy" onClick=${close}>privacy page</a>.</p>${err && html`<p class="err" role="alert">${err}</p>`}<div class="end"><${Btn} type="submit" c="pri">Sign up my school<//></div></form><//>`;
+    ${S.ready && html`<p class="warn">You are logged in as <b>${me().name}</b>. Signing up logs you out of that account.</p>`}<${Trap} v=${f.url2} on=${b('url2').onInput} /><p class="mute">Only the organisers see your email address. Read the <a href="#/privacy" onClick=${close}>privacy page</a>.</p>${err && html`<p class="err" role="alert">${err}</p>`}<div class="end"><${Btn} type="submit" c="pri">Sign up my school<//></div><//><//>`;
 }
 
 /* ---------- the director's own page ---------- */
@@ -57,7 +57,7 @@ function Student({ s: { c, x, u }, free }) {
 }
 function Pick({ t, l }) {
   const coms = list('coms').sort((a, b) => a.at - b.at), left = t.size - l.length;
-  return html`<section><h2>${left ? `${plural(left, 'place')} left to choose` : 'All your places are chosen'}</h2><p class="mute">Tap a free place to take it. Tap yours again to give it back. Places with a student in them are changed under Students.</p>
+  return html`<section><h2>${left > 0 ? `${plural(left, 'place')} left to choose` : 'All your places are chosen'}</h2><p class="mute">Tap a free place to take it. Tap yours again to give it back. Places with a student in them are changed under Students.</p>
     <${Matrix} coms=${coms} cell=${(c, x) => x.t === t.id ? { t: 'Yours', k: 'mine', on: () => list('users', u => u.cid === c.id && u.name === x.n).length ? go('#/team/students') : act('team.seat', { cid: c.id, seat: x.n, on: false }) } : x.t ? { t: 'Taken', k: 'gone' } : { t: 'Free', k: 'free', on: left > 0 ? () => act('team.seat', { cid: c.id, seat: x.n, on: true }) : null }} />${l.length > 0 && html`<div><a class="btn pri" href="#/team/students">Add your students</a></div>`}</section>`;
 }
 function Research() {

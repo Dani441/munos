@@ -83,7 +83,7 @@ app.post('/api/password', auth, json, wrap(async (q, r) => {
 }));
 
 /* ---------- the public site ---------- */
-app.get('/api/public', (q, r) => r.json({ in: !!q.user, site: site(), muns: q.user ? undefined : listed().map(pubMun) }));
+app.get('/api/public', (q, r) => r.json({ in: !!q.user, site: site(), muns: listed().map(pubMun) }));
 app.get('/api/mun/:id', (q, r) => { const m = munPage(q.params.id); m ? r.json(m) : r.status(404).json({ error: 'This MUN is not listed any more.' }); });
 const human = b => { if (b?.url2) throw new Bad('Something went wrong. Please try again.'); }; // a hidden box only bots fill in
 app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24); await askHost(q.body || {}, () => limit(q, 'request', 5, 24)); await flush(); touch(); r.json({ ok: true }); }));

@@ -1,5 +1,5 @@
 // Motions, voting, roll call, marking and the projector.
-import { html, useState, useEffect, D, list, one, me, isChair, com, name, person, delegates, act, when, plural, byTime, csv, save, go, now as serverNow, Icon, Flag, Who, Btn, Seg, Modal, Empty, Field, More, MOTIONS } from '/ui.js';
+import { html, useState, useEffect, D, list, one, me, isChair, com, name, person, delegates, act, when, plural, byTime, csv, save, go, now as serverNow, Icon, Flag, Who, Btn, Seg, Modal, Empty, Field, Form, More, MOTIONS } from '/ui.js';
 import { THRESH, motionVote } from '/rules.js';
 import { DocView } from '/doc.js';
 import { PointsTab, WinnersTab, AwardShow } from '/points.js';
@@ -25,7 +25,7 @@ function Motion({ m }) {
 }
 function MotionForm({ close }) {
   const c = com(), ks = Object.keys(MOTIONS).filter(k => MOTIONS[k].s.includes(c.style === 'una' ? 'u' : 't')).sort((a, b) => MOTIONS[a].name.localeCompare(MOTIONS[b].name)), [x, setX] = useState({ k: 'unmod', min: 10, per: 60, topic: '', text: '' }), d = MOTIONS[x.k], f = d.f || [], up = k => e => setX({ ...x, [k]: e.target.value });
-  return html`<${Modal} title="Raise a motion" close=${close}><form onSubmit=${async e => { e.preventDefault(); if (await act('motion.send', x, 'Sent to the chair')) close(); }}><${Field} l="Motion" h=${d.about}><select value=${x.k} onChange=${up('k')}>${ks.map(k => html`<option value=${k}>${MOTIONS[k].name}</option>`)}</select><//>${f.length > 0 && html`<div class="inline">${f.includes('total') && html`<${Field} l="Minutes"><input type="number" min="1" max="180" required value=${x.min} onInput=${up('min')} /><//>`}${f.includes('per') && html`<${Field} l="Seconds per speaker"><input type="number" min="10" max="600" required value=${x.per} onInput=${up('per')} /><//>`}${f.includes('topic') && html`<${Field} l="Topic"><input required maxlength="200" value=${x.topic} onInput=${up('topic')} /><//>`}</div>`}<${Field} l="Reason (optional)"><textarea rows="2" maxlength="500" value=${x.text} onInput=${up('text')}></textarea><//><div class="end"><${Btn} type="submit" c="pri">Send to the chair<//></div></form><//>`;
+  return html`<${Modal} title="Raise a motion" close=${close}><${Form} on=${async () => { if (await act('motion.send', x, 'Sent to the chair')) close(); }}><${Field} l="Motion" h=${d.about}><select value=${x.k} onChange=${up('k')}>${ks.map(k => html`<option value=${k}>${MOTIONS[k].name}</option>`)}</select><//>${f.length > 0 && html`<div class="inline">${f.includes('total') && html`<${Field} l="Minutes"><input type="number" min="1" max="180" required value=${x.min} onInput=${up('min')} /><//>`}${f.includes('per') && html`<${Field} l="Seconds per speaker"><input type="number" min="10" max="600" required value=${x.per} onInput=${up('per')} /><//>`}${f.includes('topic') && html`<${Field} l="Topic"><input required maxlength="200" value=${x.topic} onInput=${up('topic')} /><//>`}</div>`}<${Field} l="Reason (optional)"><textarea rows="2" maxlength="500" value=${x.text} onInput=${up('text')}></textarea><//><div class="end"><${Btn} type="submit" c="pri">Send to the chair<//></div><//><//>`;
 }
 // An open vote shows on every page, in one place, until the delegate has voted.
 export function VoteBar({ page }) {
@@ -43,7 +43,7 @@ export function LiveVote({ v }) {
 }
 function Question({ close }) {
   const [t, setT] = useState(''), [two, setTwo] = useState(false);
-  return html`<${Modal} title="Ask for a vote" close=${close}><form onSubmit=${async e => { e.preventDefault(); if (await act('vote.open', { kind: 'procedural', title: t, threshold: two ? 'twothirds' : 'simple' })) close(); }}><p class="mute">For anything other than a resolution, such as which topic to take first.</p><${Field} l="Question"><input required maxlength="200" value=${t} onInput=${e => setT(e.target.value)} /><//><label class="check"><input type="checkbox" checked=${two} onChange=${e => setTwo(e.target.checked)} />Needs two-thirds</label><div class="end"><${Btn} type="submit" c="pri">Open voting<//></div></form><//>`;
+  return html`<${Modal} title="Ask for a vote" close=${close}><${Form} on=${async () => { if (await act('vote.open', { kind: 'procedural', title: t, threshold: two ? 'twothirds' : 'simple' })) close(); }}><p class="mute">For anything other than a resolution, such as which topic to take first.</p><${Field} l="Question"><input required maxlength="200" value=${t} onInput=${e => setT(e.target.value)} /><//><label class="check"><input type="checkbox" checked=${two} onChange=${e => setTwo(e.target.checked)} />Needs two-thirds</label><div class="end"><${Btn} type="submit" c="pri">Open voting<//></div><//><//>`;
 }
 
 /* ---------- roll call, points, winners ---------- */

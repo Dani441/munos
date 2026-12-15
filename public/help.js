@@ -4,7 +4,7 @@ const G = {
   chair: ['For chairs', [
     ['c-home', 'See what needs you', 'Home counts what is waiting. Tap a number to go straight to it. Under Research, upload your research report so every delegate can read it.'],
     ['c-roll', 'Take the roll', 'Open Delegates and mark who is present. “Present and voting” means they cannot abstain. Absent delegations are left out of votes.'],
-    ['c-review', 'Review resolutions', 'Open Resolutions, step 1. Read the file, then press Approve or Send back for changes. The next one opens by itself.'],
+    ['c-review', 'Review resolutions', 'Open Resolutions, step 1. Read the file, then press Approve or Send back for changes. The next one opens by itself. Ones you sent back are listed below until the delegates submit them again.'],
     ['c-pick', 'Start the debate', 'In step 2, press Start debate. The resolution goes on the projector and on every delegate’s screen. Press Open projector on the computer connected to the big screen.'],
     ['c-amend', 'Handle amendments', 'Tap an amendment to put it on the projector. Then vote on it, adopt it, or reject it.'],
     ['c-vote', 'Hold the vote', 'Press Vote on the resolution. Delegates vote on their own screens and you watch the count. Press Close voting to see the result, then choose the next resolution.'],
@@ -25,7 +25,7 @@ const G = {
     ['d-notes', 'Pass notes', 'Write to another country or to the chair. The chair may check notes before passing them on.']]],
   organiser: ['For organisers', [
     ['o-ask', 'Ask for an account', 'Press Host a MUN and use your school email address. Once your school is checked, an invite arrives there. Open it and choose a password.'],
-    ['o-new', 'Set up your MUN', 'Fill in the dates, when signups open and close, and your committees. It goes on the site straight away, and you get a code for every chair.'],
+    ['o-new', 'Set up your MUN', 'Fill in four short steps: about, dates, committees, check. It goes on the site straight away, and you get a code for every chair. You can change the dates and the schedule later under Schedule.'],
     ['o-coms', 'Look after your committees', 'See how many countries have signed up and which committees still need a research report. Press Open to see what the chairs see.'],
     ['o-signups', 'Let schools sign up', 'Send schools the link. Each one appears here with its MUN director. Confirm it, and it can choose its places.'],
     ['o-matrix', 'Hand out countries', 'Countries shows every country and committee in one table. Choose a school and tap its places. Schools can also choose for themselves.'],

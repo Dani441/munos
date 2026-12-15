@@ -1,7 +1,8 @@
 // Shared state, server calls and small components.
-import { html, render, useState, useEffect, useRef, useMemo } from '/vendor/preact-htm.js';
-import { CNAME, COUNTRIES } from '/countries.js';
+import { html, render, createContext, useContext, useState, useEffect, useRef, useMemo } from '/vendor/preact-htm.js';
+import { CNAME, COUNTRIES, findCountry, matches } from '/countries.js';
 import { MOTIONS, RESO_STATUS, PRESETS } from '/rules.js';
+export { daysTo } from '/days.js';
 export { html, render, useState, useEffect, useRef, useMemo };
 
 /* ---------- live state ---------- */
@@ -41,7 +42,14 @@ const keep = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.rem
 export const switchCom = id => { keep('munos-cid', id); S.cid = id; connect(id); };
 export const switchMun = id => { keep('munos-mid', id); S.mid = id; switchCom(null); };
 
-export async function api(path, body, raw) {
+// The same request sent again while the first is still on its way, by a double click or a second Enter, counts once. Points are the exception: two quick taps mean two points.
+const flying = new Map();
+export function api(path, body, raw) {
+  if (raw || body?.a === 'point.add') return call(path, body, raw);
+  const k = path + JSON.stringify(body || {}); if (flying.has(k)) return flying.get(k);
+  const p = call(path, body).finally(() => flying.delete(k)); flying.set(k, p); return p;
+}
+async function call(path, body, raw) {
   let r; try { r = await fetch('/api/' + path, { method: body === undefined && raw === 'get' ? 'GET' : 'POST', headers: { 'x-munos': '1', ...(raw ? {} : { 'content-type': 'application/json' }) }, body: raw === 'get' ? undefined : raw ? body : JSON.stringify(body || {}) }); }
   catch { throw new Error('No connection. Check the Wi-Fi and try again.'); }
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again.'), j); return j;
@@ -66,7 +74,8 @@ function notify(set, old) {
   for (const k in set) {
     const [c, id] = k.split('/'), v = set[k], o = old[k];
     if (c === 'notes' && !v.read && v.status === 'delivered' && o?.status !== 'delivered' && v.to === (ch ? 'chair' : u.id)) say(`Note from ${name(v.from)}`, '#/notes/' + v.from);
-    if (c === 'resos' && ch && v.status === 'submitted' && o?.status !== 'submitted') say(`${name(v.by)} submitted a resolution`, '#/resolutions/' + id);
+    if (c === 'resos' && ch && v.status === 'submitted' && o?.status !== 'submitted' && o?.status !== 'rejected') say(`${name(v.by)} submitted a resolution`, '#/resolutions/' + id);
+    if (c === 'resos' && ch && v.status === 'withdrawn' && o && o.status !== 'withdrawn') say(`${name(v.by)} withdrew “${v.title}”`, '#/resolutions/' + id);
     if (c === 'resos' && !ch) { const x = v.co.find(x => x.uid === u.id); if (x && x.ok === null && !o?.co.some(y => y.uid === u.id)) say(`${name(v.by)} wants you as an allied country`, '#/resolutions/' + id); if (v.by === u.id && o && o.status !== v.status && ['approved', 'changes', 'rejected'].includes(v.status)) say(`Your resolution: ${RESO_STATUS[v.status].toLowerCase()}`, '#/resolutions/' + id); }
     if (c === 'amends' && ch && !o) say(`Amendment from ${name(v.by)}`, '#/resolutions/' + v.rid);
     if (c === 'motions' && ch && !o) say(`Motion from ${name(v.from)}`, '#/motions');
@@ -100,15 +109,24 @@ export const More = ({ t = 'More options', children }) => html`<details class="m
 export const Flag = ({ c, w = 24 }) => c ? html`<img class="flag" src=${`/flags/${c}.svg`} width=${w} height=${w * .75} alt="" loading="lazy" />` : html`<span class="flag none" style=${`width:${w}px;height:${w * .75}px`}></span>`;
 export const Who = ({ id, p, sub, w = 24 }) => { p = p || person(id); return html`<span class="who"><${Flag} c=${p.country} w=${w} /><span><b>${p.name}</b>${sub && html`<small>${sub}</small>`}</span></span>`; };
 export function Placard({ id, big, children }) { const p = person(id); return html`<div class=${'placard' + (big ? ' big' : '')}><${Flag} c=${p.country} w=${big ? 72 : 30} /><b>${p.name}</b>${children}</div>`; }
+// A form that cannot be sent twice. Its submit button is off until the answer comes back, and a field that needs attention is never left hidden in a folded section.
+const Sending = createContext(false);
+export function Form({ on, children, ...rest }) {
+  const [busy, setBusy] = useState(false), lock = useRef(false), alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  const send = async e => { e.preventDefault(); if (lock.current) return; lock.current = true; setBusy(true); try { await on(e); } finally { lock.current = false; alive.current && setBusy(false); } };
+  return html`<${Sending.Provider} value=${busy}><form ...${rest} aria-busy=${busy} onSubmit=${send} onInvalidCapture=${e => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }}>${children}</form><//>`;
+}
 // A button that shows it is working, and asks for a second tap when "confirm" is set.
 export function Btn({ on, children, c = '', confirm, disabled, label, type = 'button', ...rest }) {
-  const [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), t = useRef(), alive = useRef(true);
+  const [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), t = useRef(), alive = useRef(true), lock = useRef(false), asked = useRef(0), sending = useContext(Sending) && type === 'submit';
   useEffect(() => () => { alive.current = false; clearTimeout(t.current); }, []);
   const go = async e => {
-    if (confirm && !ask) { setAsk(true); t.current = setTimeout(() => setAsk(false), 4000); return; }
-    setAsk(false); if (!on) return; setBusy(true); try { await on(e); } finally { alive.current && setBusy(false); }
+    if (lock.current || confirm && ask && e.detail > 1 && Date.now() - asked.current < 350) return; // a double click is not a confirmation
+    if (confirm && !ask) { asked.current = Date.now(); setAsk(true); t.current = setTimeout(() => setAsk(false), 4000); return; }
+    setAsk(false); if (!on) return; lock.current = true; setBusy(true); try { await on(e); } finally { lock.current = false; alive.current && setBusy(false); }
   };
-  return html`<button type=${type} class=${'btn ' + c + (ask ? ' ask' : '')} disabled=${disabled || busy} aria-label=${ask ? undefined : label} title=${label} onClick=${go} ...${rest}>${ask ? (typeof confirm === 'string' ? confirm : 'Tap again to confirm') : children}</button>`;
+  return html`<button type=${type} class=${'btn ' + c + (ask ? ' ask' : '')} disabled=${disabled || busy || sending} aria-label=${ask ? undefined : label} title=${label} onClick=${go} ...${rest}>${ask ? (typeof confirm === 'string' ? confirm : 'Tap again to confirm') : children}</button>`;
 }
 export const Seg = ({ v, opts, on, label, c = '' }) => html`<div class=${'seg ' + c} role="group" aria-label=${label}>${opts.map(([k, t, n]) => html`<button type="button" aria-pressed=${v === k} onClick=${() => on(k)}>${t}${n ? html`<i class="n">${n}</i>` : ''}</button>`)}</div>`;
 // Also drawn inside dialogs, which sit above everything else on the page.
@@ -129,15 +147,14 @@ export function PickMany({ v, on, not = [] }) {
 }
 export const fmtDay = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const fmtDates = (a, b) => { if (a === b) return fmtDay(a); const x = new Date(a + 'T12:00'), y = new Date(b + 'T12:00'); return x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear() ? `${x.getDate()} to ${fmtDay(b)}` : `${fmtDay(a)} to ${fmtDay(b)}`; };
-export const daysTo = d => Math.ceil((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5);
 export const HOSTS = COUNTRIES.filter(([k]) => !['un', 'eu'].includes(k));
 // Chooses the delegations of a committee: presets, tapping flags, or typing names.
 export function SeatPicker({ v, on, lock = [] }) {
   const [q, setQ] = useState(''), [t, setT] = useState(''), [o, setO] = useState(false), has = n => v.some(x => x.n.toLowerCase() === n.toLowerCase()), add = l => on([...v, ...l.filter(x => !has(x.n))]), rm = n => !lock.includes(n) && on(v.filter(x => x.n !== n));
-  const typed = () => { const l = t.split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(n => { const k = COUNTRIES.find(([, m]) => m.toLowerCase() === n.toLowerCase()); return k ? { k: k[0], n: k[1], o: false } : { k: '', n, o }; }); add(l.filter((x, i) => l.findIndex(y => y.n.toLowerCase() === x.n.toLowerCase()) === i)); setT(''); };
+  const typed = () => { const l = t.split(/[\n,]/).map(s => s.trim()).filter(Boolean).map(n => { const k = findCountry(n); return k ? { k: k[0], n: k[1], o: false } : { k: '', n, o }; }); add(l.filter((x, i) => l.findIndex(y => y.n.toLowerCase() === x.n.toLowerCase()) === i)); setT(''); };
   return html`<div class="pick"><div class="chips">${Object.entries(PRESETS).map(([k, l]) => html`<button type="button" onClick=${() => add(l.map(k => ({ k, n: CNAME[k], o: false })))}>+ ${k}</button>`)}${v.length > lock.length && html`<button type="button" onClick=${() => on(v.filter(x => lock.includes(x.n)))}>Clear</button>`}</div>
     <input type="search" placeholder="Find a country" aria-label="Find a country" value=${q} onInput=${e => setQ(e.target.value)} />
-    <div class="chips tall">${v.filter(x => !x.k).map(x => html`<button type="button" key=${x.n} aria-pressed="true" onClick=${() => rm(x.n)}>${x.n}${x.o ? ' (observer)' : ''}</button>`)}${COUNTRIES.filter(([k, n]) => k !== 'un' && n.toLowerCase().includes(q.toLowerCase())).map(([k, n]) => html`<button type="button" key=${k} aria-pressed=${has(n)} onClick=${() => has(n) ? rm(n) : add([{ k, n, o: false }])}><${Flag} c=${k} w=${20} />${n}</button>`)}</div>
+    <div class="chips tall">${v.filter(x => !x.k).map(x => html`<button type="button" key=${x.n} aria-pressed="true" onClick=${() => rm(x.n)}>${x.n}${x.o ? ' (observer)' : ''}</button>`)}${COUNTRIES.filter(([k, n]) => k !== 'un' && matches(k, n, q)).map(([k, n]) => html`<button type="button" key=${k} aria-pressed=${has(n)} onClick=${() => has(n) ? rm(n) : add([{ k, n, o: false }])}><${Flag} c=${k} w=${20} />${n}</button>`)}</div>
     <div class="inline"><${Field} l="Other delegations" h="Organisations, press or historical states. Separate them with commas, or paste a whole list."><input value=${t} onInput=${e => setT(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); typed(); } }} /><//><label class="check"><input type="checkbox" checked=${o} onChange=${e => setO(e.target.checked)} />Observers, no vote on resolutions</label><button type="button" class="btn" disabled=${!t.trim()} onClick=${typed}>Add</button></div></div>`;
 }
 export const dayAfter = d => fmtDay(new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10));

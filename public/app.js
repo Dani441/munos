@@ -1,11 +1,11 @@
-import { html, render, useState, useEffect, S, D, setRedraw, draw, connect, switchCom, api, toast, me, isChair, isAdm, isOwner, switchMun, com, list, one, name, person, Icon, Flag, Who, daysTo, Btn, Seg, Modal, Field, Toasts, Logo } from '/ui.js';
+import { html, render, useState, useEffect, S, D, setRedraw, draw, connect, switchCom, api, toast, me, isChair, isAdm, isOwner, switchMun, com, list, one, name, person, Icon, Flag, Who, daysTo, Btn, Seg, Modal, Field, Form, Toasts, Logo } from '/ui.js';
 import { MotionsPage, PeoplePage, ProjectorPage, Screen, VoteBar, onDebate } from '/session.js';
 import { ResosPage, openAmends } from '/resos.js';
 import { NotesPage, HomePage, MunsPage } from '/pages.js';
 import { AdminPage } from '/organise.js';
 import { TeamPage } from '/team.js';
 import { Ceremony } from '/points.js';
-import { Codes, pretty } from '/codes.js';
+import { Codes, CodeBox, pretty } from '/codes.js';
 import { Legal } from '/legal.js';
 
 import { Site, Hall } from '/site.js';
@@ -14,15 +14,14 @@ import { SchoolsPage, NewMun } from '/schools.js';
 
 /* ---------- login ---------- */
 // Everyone in a MUN types one code. Only organisers and the site owner have an email and password.
-function Login({ to, code = '', bad = '' }) {
+function Login({ to, code = '', bad = '', want }) {
   const [mail, setMail] = useState(to === 'email'), [k, setK] = useState(pretty(code)), [u, setU] = useState(''), [p, setP] = useState(''), [err, setErr] = useState(bad), [show, setShow] = useState(false);
-  const type = v => { const x = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); setK(x.length > 4 && x.length <= 8 && !/^(DELEG|SCHOO|CHAIR|ORGAN)/.test(x) ? x.slice(0, 4) + '-' + x.slice(4) : x); };
-  const go = async e => { e.preventDefault(); setErr(''); try { await api('login', mail ? { username: u, password: p } : { code: k }); boot(); } catch (x) { setErr(x.message); } };
+  const go = async () => { setErr(''); try { await api('login', mail ? { username: u, password: p } : { code: k }); boot(); } catch (x) { setErr(x.message); } };
   return html`<div class="loginpage"><div class="lside" aria-hidden="true"><${Hall} /><span class="logo"><${Logo} s=${52} /></span></div>
-    <main><a class="lback" href="#/"><${Icon} n="left" s=${18} />Back to the site</a><a class="logo" href="#/" aria-label="MUNdesk home"><${Logo} /></a><h1>Log in</h1>
-    <form onSubmit=${go}>${mail ? html`<${Field} l="Email or username"><input required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value=${u} onInput=${e => setU(e.target.value)} /><//><${Field} l="Password"><span class="pw"><input required type=${show ? 'text' : 'password'} autocomplete="current-password" autocapitalize="none" spellcheck="false" value=${p} onInput=${e => setP(e.target.value)} /><button type="button" onClick=${() => setShow(!show)}>${show ? 'Hide' : 'Show'}</button></span><//>` : html`<${Field} l="Your code"><input class="codein" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value=${k} onInput=${e => type(e.target.value)} /><//>`}
-      ${err && html`<p class="err" role="alert">${err}</p>`}<button class="btn pri wide" type="submit">Log in</button></form>
-    <p class="mute">${mail ? html`For organisers with their own account. Lost your password? <a href="#/apply">Ask for a new invite</a>.` : html`Delegates, chairs and MUN directors all use a code. Lost yours? Ask your MUN director, chair or organiser. New here? <a href="#/muns">Find a MUN</a>.`}</p>
+    <main><a class="lback" href="#/"><${Icon} n="left" s=${18} />Back to the site</a><a class="logo" href="#/" aria-label="MUNdesk home"><${Logo} /></a><div><h1>Log in</h1>${want && html`<p class="mute">You need to log in to open that page. You go straight to it afterwards.</p>`}</div>
+    <${Form} on=${go}>${mail ? html`<${Field} l="Email or username"><input required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value=${u} onInput=${e => setU(e.target.value)} /><//><${Field} l="Password"><span class="pw"><input required type=${show ? 'text' : 'password'} autocomplete="current-password" autocapitalize="none" spellcheck="false" value=${p} onInput=${e => setP(e.target.value)} /><button type="button" onClick=${() => setShow(!show)}>${show ? 'Hide' : 'Show'}</button></span><//>` : html`<${Field} l="Your code"><${CodeBox} v=${k} on=${setK} /><//>`}
+      ${err && html`<p class="err" role="alert">${err}</p>`}<${Btn} type="submit" c="pri wide">Log in<//><//>
+    <p class="mute">${mail ? html`For organisers with their own account. Lost your password? <a href="#/apply">Ask for a new invite</a>.` : html`Delegates, chairs and MUN directors all use a code. Lost yours? Ask your MUN director, chair or organiser. New here? <a href="#/find">Find a MUN</a>.`}</p>
     <div><button type="button" class="btn" onClick=${() => { setErr(''); setMail(!mail); }}>${mail ? 'Log in with a code' : 'Organiser? Use your email'}</button></div></main></div>`;
 }
 // A login link carries the code. It logs in straight away, also when someone else was logged in on this device.
@@ -33,7 +32,7 @@ function CodeIn({ code }) {
 }
 function Password({ close }) {
   const [o, setO] = useState(''), [n, setN] = useState('');
-  return html`<${Modal} title="Change your password" close=${close}><form onSubmit=${async e => { e.preventDefault(); try { await api('password', { old: o, next: n }); toast('Password changed'); close(); } catch (x) { toast(x.message, 'bad'); } }}><${Field} l="Current password"><input type="password" required autocomplete="current-password" value=${o} onInput=${e => setO(e.target.value)} /><//><${Field} l="New password" h="At least 8 characters."><input type="password" required minlength="8" autocomplete="new-password" value=${n} onInput=${e => setN(e.target.value)} /><//><div class="end"><${Btn} type="submit" c="pri">Change password<//></div></form><//>`;
+  return html`<${Modal} title="Change your password" close=${close}><${Form} on=${async () => { try { await api('password', { old: o, next: n }); toast('Password changed'); close(); } catch (x) { toast(x.message, 'bad'); } }}><${Field} l="Current password"><input type="password" required autocomplete="current-password" value=${o} onInput=${e => setO(e.target.value)} /><//><${Field} l="New password" h="At least 8 characters."><input type="password" required minlength="8" autocomplete="new-password" value=${n} onInput=${e => setN(e.target.value)} /><//><div class="end"><${Btn} type="submit" c="pri">Change password<//></div><//><//>`;
 }
 
 /* ---------- shell ---------- */
@@ -47,13 +46,17 @@ function badges() {
   }
   return b;
 }
+const INSIDE = ['home', 'admin', 'projector', 'resolutions', 'motions', 'notes', 'people', 'team', 'new', 'schools', 'screen', 'ceremony'];
 function App() {
   const [, f] = useState(0), [menu, setMenu] = useState(false); setRedraw(() => f(x => x + 1));
   const route = () => location.hash.replace(/^#\/?/, '').split('/'), [r, setR] = useState(route());
   useEffect(() => { document.querySelector('.nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [r[0], S.ready]);
   useEffect(() => { const h = e => { const was = new URL(e.oldURL).hash; if (['help', 'privacy', 'terms'].includes(route()[0]) && !/^#\/(help|privacy|terms)/.test(was)) S.back = was || '#/'; setR(route()); setMenu(false); scrollTo(0, 0); }; addEventListener('hashchange', h); setR(route()); return () => removeEventListener('hashchange', h); }, []);
   if (r[0] === 'c' && r[1]) return html`<${CodeIn} code=${r[1]} key=${r[1]} />`;
-  if (S.pub || r[0] === 'invite' || r[0] === 'mun' && r[1]) return html`<${Site} r=${r} Login=${Login} />`;
+  // A link into the dashboard, opened while logged out: log in first, then carry on to that page.
+  if (S.pub && INSIDE.includes(r[0])) return html`<${Login} want />`;
+  const look = r[0] === 'find' || r[0] === 'muns' && me().id && !['owner', 'host'].includes(me().role); // the public list, for people who are logged in too
+  if (S.pub || look || r[0] === 'invite' || r[0] === 'mun' && r[1]) return html`<${Site} r=${look ? ['find'] : r} Login=${Login} />`;
   if (!S.ready) return html`<p class="boot">Opening MUNdesk…</p>`;
   const u = me(), ch = isChair(), adm = isAdm(), own = isOwner(), m = D.mun, c = com(), b = badges(), n = Object.values(b).reduce((a, x) => a + x, 0); document.title = (n ? `(${n}) ` : '') + 'MUNdesk' + (c ? ' ' + c.abbr : '');
   if (r[0] === 'screen') { if (adm && r[1] && S.cid !== r[1] && one('coms', r[1])) { setTimeout(() => switchCom(r[1])); return null; } if (c) return html`<${Screen} />`; }
@@ -62,7 +65,7 @@ function App() {
   const all = [...top, ...inCom], p = ['help', 'privacy', 'terms'].includes(r[0]) ? r[0] : r[0] === 'new' && u.role === 'host' ? 'new' : all.includes(r[0]) ? r[0] : u.role === 'host' && m ? 'admin' : top[0] || inCom[0] || 'none', nav = top.includes(p) || p === 'new' ? top : inCom;
   const page = { projector: () => html`<${ProjectorPage} />`, home: () => html`<${HomePage} tab=${r[1]} />`, muns: () => html`<${MunsPage} />`, schools: () => html`<${SchoolsPage} />`, new: () => html`<${NewMun} />`, team: () => html`<${TeamPage} tab=${r[1]} />`, privacy: () => html`<${Legal} k="privacy" />`, terms: () => html`<${Legal} k="terms" />`, resolutions: () => html`<${ResosPage} tab=${r[1]} id=${r[2]} />`, notes: () => html`<${NotesPage} id=${r[1]} />`, motions: () => html`<${MotionsPage} />`, help: () => html`<${HelpPage} who=${r[1] || (u.role === 'delegate' ? 'delegate' : u.role === 'director' ? 'school' : u.role === 'chair' || c ? 'chair' : 'organiser')} />`, people: () => html`<${PeoplePage} tab=${r[1]} />`, admin: () => html`<${AdminPage} tab=${r[1]} />`, none: () => html`<section class="panel hot"><h2>${hold ? 'This MUN is paused' : 'Nothing to show yet'}</h2><p>${hold ? 'It will be back when the site owner resumes it. Ask your organisers for news.' : 'Your account is not in a committee. Ask your organisers.'}</p></section>` }[p];
   const link = k => html`<a key=${k} href=${'#/' + k} aria-current=${p === k ? 'page' : undefined}>${k === 'muns' && !own ? 'Your MUNs' : NAMES[k]}${k === 'projector' && c.now.r && html`<i class="dot" title="Something is showing"></i>`}${b[k] > 0 && html`<i class="n bump" key=${b[k]}>${b[k]}</i>`}</a>`;
-  return html`<div class="shell"><header class="top bar"><a class="logo" href="#/" aria-label="MUNdesk home"><${Logo} s=${26} /></a>${adm && !top.includes(p) && p !== 'new' && c ? html`<a class="crumb" href="#/admin"><${Icon} n="left" s=${16} />All committees</a>` : ''}<span>${c && !top.includes(p) && p !== 'new' ? c.abbr : ''}</span><a class="help" href="#/help">How it works</a><button class="acct" aria-expanded=${menu} onClick=${() => setMenu(!menu)}>${u.role === 'delegate' && html`<${Flag} c=${u.country} w=${24} />`}${u.role === 'director' ? u.person : u.name}</button>${menu && html`<div class="menu"><a href="#/help">How it works</a><a href="#/privacy">Privacy</a>${u.code ? html`<p>Your code<b>${pretty(u.code)}</b></p>` : html`<button onClick=${() => { setMenu(false); S.pw = true; draw(); }}>Change password</button>`}<button onClick=${async () => { await api('logout').catch(() => {}); try { localStorage.removeItem('munos-cid'); localStorage.removeItem('munos-mid'); } catch {} location.href = '/'; }}>Log out</button></div>`}</header>
+  return html`<div class="shell"><header class="top bar"><a class="logo" href="#/" aria-label="MUNdesk home"><${Logo} s=${26} /></a>${adm && !top.includes(p) && p !== 'new' && c ? html`<a class="crumb" href="#/admin"><${Icon} n="left" s=${16} />All committees</a>` : ''}<span>${c && !top.includes(p) && p !== 'new' ? c.abbr : ''}</span><a class="help" href="#/help">How it works</a><button class="acct" aria-expanded=${menu} onClick=${() => setMenu(!menu)}>${u.role === 'delegate' && html`<${Flag} c=${u.country} w=${24} />`}${u.role === 'director' ? u.person : u.name}</button>${menu && html`<div class="menu"><a href="#/help">How it works</a><a href="#/find">Find other MUNs</a><a href="#/privacy">Privacy</a>${u.code ? html`<p>Your code<b>${pretty(u.code)}</b></p>` : html`<button onClick=${() => { setMenu(false); S.pw = true; draw(); }}>Change password</button>`}<button onClick=${async () => { await api('logout').catch(() => {}); try { localStorage.removeItem('munos-cid'); localStorage.removeItem('munos-mid'); } catch {} location.href = '/'; }}>Log out</button></div>`}</header>
     ${nav.length > 1 && html`<nav class="nav" aria-label="Main">${nav.map(link)}</nav>`}${c && inCom.length > 0 && !top.includes(p) && p !== 'new' && html`<${VoteBar} page=${p} />`}${!S.live && html`<p class="off" role="status">Connection lost. Reconnecting…</p>`}<main class=${'main' + (p === 'home' || p === 'team' ? ' full' : '')} key=${p + (c?.id || '')}>${page()}</main></div>
     ${S.creds && html`<${Codes} r=${S.creds} close=${() => { S.creds = null; draw(); }} />`}${S.pw && html`<${Password} close=${() => { S.pw = false; draw(); }} />`}<${Toasts} />`;
 }

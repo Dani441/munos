@@ -66,3 +66,5 @@ h2.big{font-size:clamp(28px,3.3vw,42px)!important;font-weight:820!important;lett
 .loginpage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.lside{height:112px;border:0;border-bottom:1px solid var(--line)}.lside>img{height:470px}.lside>.logo{display:none}.loginpage main{align-content:start;padding-top:22px}.loginpage main>.logo{display:inline-flex;font-size:22px}}
 @media(max-width:560px){.lhost ol{grid-template-columns:minmax(0,1fr);gap:0}.lhost li{padding:0 0 28px 38px}.lhost li::before,.lhost li:nth-child(2)::before{display:block;left:8px;right:auto;top:4px;bottom:-4px;width:2px;height:auto}.lhost li:last-child{padding-bottom:0}.lhost li:last-child::before{display:none}.lhost li i{top:4px}.lhost .btn,.lwho .seg{width:100%}.lwho .seg button{flex:1}.pfoot .logo{width:100%}}
 @media print{.pnav,.pfoot{display:none!important}}
+.find{min-height:70vh;padding:34px 0 60px}
+@media(max-width:520px){nav.pnav>div>a.opt{display:none}}

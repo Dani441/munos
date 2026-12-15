@@ -13,3 +13,5 @@ export function midnight(date, zone = 'UTC', days = 0) {
   const k = date + zone + days; if (memo.has(k)) return memo.get(k); if (memo.size > 5000) memo.clear();
   const t = Date.parse(date) + days * 864e5; let r = t - offset(t, zone); r = t - offset(r, zone); memo.set(k, r); return r;
 }
+// Today's date in a zone, as 2027-01-31.
+export const todayIn = zone => new Date(Date.now() + offset(Date.now(), zone || 'UTC')).toISOString().slice(0, 10);

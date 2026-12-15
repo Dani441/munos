@@ -1,20 +1,7 @@
 // Reads the schedule an organiser typed and shows what is on now and next.
 import { html, useState, useEffect, Seg } from '/ui.js';
-const T = /^(\d{1,2})[:.](\d{2})\s*(am|pm)?(?:\s*(?:-|–|to)\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?)?\s*[-–:.,]?\s*(.*)$/i;
-const mins = (h, m, ap) => { h = +h; if (/pm/i.test(ap || '') && h < 12) h += 12; if (/am/i.test(ap || '') && h === 12) h = 0; return h < 24 && +m < 60 ? h * 60 + +m : null; };
-export const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-export function parseSchedule(text, start) {
-  const days = []; let n = 0;
-  const add = label => { const num = /^day\s*(\d+)/i.exec(label || ''); n = num ? +num[1] : n + 1; const d = new Date(start + 'T00:00'); d.setDate(d.getDate() + n - 1); days.push({ label: label || 'Day ' + n, date: d, items: [] }); return days.at(-1); };
-  for (const raw of (text || '').split('\n')) {
-    const l = raw.trim(); if (!l) continue; const m = T.exec(l), at = m && mins(m[1], m[2], m[3]);
-    if (m && at !== null && m[7]) { const d = days.at(-1) || add(); d.items.push({ at, end: m[4] ? mins(m[4], m[5], m[6]) : null, t: m[7] }); }
-    else if (/^(day|mon|tue|wed|thu|fri|sat|sun)/i.test(l) && l.length < 60) add(l.replace(/:$/, ''));
-    else { const d = days.at(-1) || add(); const last = d.items.at(-1); last ? last.note = (last.note ? last.note + ' ' : '') + l : d.items.push({ at: null, t: l }); }
-  }
-  for (const d of days) d.items.forEach((x, i) => { if (x.at !== null && x.end === null) x.end = d.items.slice(i + 1).find(y => y.at !== null)?.at ?? null; });
-  return days.filter(d => d.items.length);
-}
+import { parseSchedule, hhmm } from '/days.js';
+export { parseSchedule };
 const useMinute = () => { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f(x => x + 1), 20000); return () => clearInterval(t); }, []); };
 const state = days => {
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), i = days.findIndex(d => d.date.toDateString() === now.toDateString()), all = days.flatMap((d, j) => d.items.filter(x => x.at !== null).map(x => ({ ...x, j, d })));

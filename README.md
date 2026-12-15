@@ -70,7 +70,7 @@ Delete them from the MUNs page before you share the site widely, because anyone 
 
 ## Schedules
 
-Organisers type the schedule under Details. Start each day with `Day 1`, then one event per line with its time first, such as `09:00 Opening ceremony`. Everyone in the MUN sees what is on now and next.
+Organisers type the schedule under **Schedule**, next to the dates, and see what everyone else will see as they type. Start each day with `Day 1`, `Friday` or `Friday 5 March` on its own line, then one event per line with its time first, such as `09:00 Opening ceremony`. A line such as `Friday prayers` does not start a new day. The dates and schedule can be changed at any time, also during the MUN. Everyone in the MUN sees what is on now and next.
 
 ## Signups
 
@@ -78,7 +78,9 @@ A school signs up once. Its MUN director says how many students are coming and g
 
 Students can also sign up alone. Organisers decide under **Signups** who can sign up, whether schools choose their own countries, whether schools need confirming, and the most places for one school.
 
-Every MUN has a time when signups open and a time when they close. Signups always end when the organiser presses **Start the MUN**, or when the first day begins if that comes first. After that only organisers can add people.
+Every MUN has a time when signups open and a time when they close. Signups always end when the organiser presses **Start the MUN**, or when the first day begins if that comes first. After that only organisers can add people. A closing time after the start of the first day is refused, with the latest possible time.
+
+A school cannot hold more countries than its places. To give it more, raise its places under **Signups, Manage** or with the button under **Countries**.
 
 ## Points and winners
 
@@ -132,7 +134,7 @@ npm install
 npm start
 ```
 
-Then open http://localhost:3000. `npm test` plays through a whole session and checks the rules.
+Then open http://localhost:3000. `npm test` checks the dates and the schedule reader, then plays through a whole session and checks the rules.
 
 Run one copy of the server at a time. It keeps the live session in memory and writes every change to the database.
 

@@ -1,5 +1,5 @@
 // Privacy and terms. Written to match what the server really does: change these when that changes.
-import { html, S, D, useState, act, go, Icon, Btn, Field } from '/ui.js';
+import { html, S, D, useState, act, go, Icon, Btn, Field, Form } from '/ui.js';
 
 const who = () => D.site || S.pub?.site || S.site || {};
 const Contact = () => { const w = who(); return w.email ? html`${w.name}, at <a href=${'mailto:' + w.email}>${w.email}</a>` : html`the site owner, through the <a href="#/apply">Host a MUN</a> form`; };
@@ -28,5 +28,5 @@ export function Legal({ k }) {
 // The owner says who runs the site.
 export function SiteContact() {
   const [x, setX] = useState({ name: D.site?.name || '', email: D.site?.email || '' }), b = k => ({ value: x[k], onInput: e => setX({ ...x, [k]: e.target.value }) });
-  return html`<form onSubmit=${e => { e.preventDefault(); act('site.set', x, 'Saved. It is on the privacy and terms pages.'); }}><div class="inline"><${Field} l="Your name"><input required maxlength="80" placeholder="Your name or organisation" ...${b('name')} /><//><${Field} l="Contact email"><input required type="email" maxlength="120" ...${b('email')} /><//><${Btn} type="submit">Save<//></div></form>`;
+  return html`<${Form} on=${() => act('site.set', x, 'Saved. It is on the privacy and terms pages.')}><div class="inline"><${Field} l="Your name"><input required maxlength="80" placeholder="Your name or organisation" ...${b('name')} /><//><${Field} l="Contact email"><input required type="email" maxlength="120" ...${b('email')} /><//><${Btn} type="submit">Save<//></div><//>`;
 }

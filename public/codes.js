@@ -1,7 +1,19 @@
 // Login codes: showing them, copying them, and printing cards with them.
 import { html, D, toast, save, csv, Icon, Flag, Btn, Modal, plural } from '/ui.js';
 
-export const pretty = c => c && c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c || '';
+// Codes have 8 characters, shown as ABCD-2345. Only the demo ones are words, some longer.
+const WORD = /^(DELE|SCHO|CHAI|ORGA)/, bare = t => t.toUpperCase().replace(/[^A-Z0-9]/g, ''), longest = x => WORD.test(x) ? 10 : 8, shape = x => x.length > 4 && !WORD.test(x) ? x.slice(0, 4) + '-' + x.slice(4) : x;
+export const pretty = c => c && c.length === 8 ? shape(c) : c || '';
+// The box for typing a code. The cursor stays where the person is editing, and a full box takes no more.
+export function CodeBox({ v, on }) {
+  const type = e => {
+    const el = e.target, after = el.value.slice(0, el.selectionStart).includes('-'), link = /#\/c\/([\w-]+)/.exec(el.value), old = bare(v); let x = bare(link ? link[1] : el.value), at = link ? x.length : bare(el.value.slice(0, el.selectionStart)).length;
+    if (x.length > longest(x)) { if (x.length === old.length + 1 && old.length === longest(old)) { at = Math.max(0, at - (x.length - old.length)); x = old; } else x = x.slice(0, longest(x)); }
+    const s = shape(x), pos = Math.min(s.length, at + (s[4] === '-' && (at > 4 || at === 4 && (e.inputType === 'deleteContentForward' || after)) ? 1 : 0));
+    el.value = s; el.setSelectionRange(pos, pos); on(s);
+  };
+  return html`<input class="codein" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value=${v} onInput=${type} />`;
+}
 export const loginLink = c => `${location.origin}/#/c/${c}`;
 export const copy = async (t, ok = 'Copied') => { try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('Copying was blocked. Select the text instead.', 'bad'); } };
 export const Code = ({ c }) => html`<button type="button" class="code" title="Copy the code" aria-label=${`Copy the code ${pretty(c)}`} onClick=${() => copy(pretty(c), 'Code copied')}>${pretty(c)}</button>`;
