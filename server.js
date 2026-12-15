@@ -140,11 +140,11 @@ app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
 app.get('/api/backup', auth, wrap(async (q, r) => {
   if (q.user.role !== 'owner') return r.status(403).send('Only the site owner can do this.');
   const o = { munos: 1, at: new Date().toISOString(), docs: {} }; for (const c of collections()) if (c !== 'sess') o.docs[c] = all(c);
-  r.set('Content-Disposition', `attachment; filename="munos-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
+  r.set('Content-Disposition', `attachment; filename="comity-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
 }));
 app.post('/api/restore', auth, express.json({ limit: '40mb' }), wrap(async (q, r) => {
   if (q.user.role !== 'owner') return r.status(403).json({ error: 'Only the site owner can do this.' });
-  const d = q.body?.docs; if (q.body?.munos !== 1 || !d?.users?.some(u => u.role === 'owner')) throw new Bad('That is not a MUNOS backup file.');
+  const d = q.body?.docs; if (q.body?.munos !== 1 || !d?.users?.some(u => u.role === 'owner')) throw new Bad('That is not a Comity backup file.');
   const keep = q.user, sess = q.sid;
   for (const c of collections()) if (c !== 'sess') all(c).forEach(x => del(c, x.id));
   for (const [c, list] of Object.entries(d)) if (/^[a-z]{2,10}$/.test(c) && c !== 'sess') for (const x of list) if (typeof x?.id === 'string') put(c, x);
@@ -170,6 +170,6 @@ await tidy(); setInterval(tidy, 30 * 6e4).unref();
 if (!get('meta', 'demo') && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', at: Date.now() }); } // once, so there is something to look at
 await flush();
 const PORT = process.env.PORT || 3000;
-const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`MUNOS is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
+const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`Comity is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
 app.locals.persistent = persistent;
 process.on('SIGTERM', async () => { for (const c of clients) c.res.end(); server.close(); await flush().catch(console.error); process.exit(0); });

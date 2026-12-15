@@ -1,4 +1,4 @@
-# MUNOS
+# Comity
 
 A website for the paperwork of Model UN: signups, research reports, resolutions, amendments, notes, motions, voting, roll call and marking. It does not run the debate itself.
 
@@ -38,6 +38,14 @@ The first time the server starts it adds a made-up MUN called Demo MUN. Log in a
 
 Organisers type the schedule under MUN details. Start each day with `Day 1`, then one event per line with its time first, such as `09:00 Opening ceremony`. Everyone in the MUN sees what is on now and next.
 
+## Signups
+
+Every MUN has a time when signups open and a time when they close. Outside that window nobody can join, and the site shows a login button instead. Once the MUN starts it is shown as Ongoing.
+
+## The How it works page
+
+Its pictures come from the demo MUN. After changing the design, run `python3 test/shots.py` to take them again.
+
 ## Deleting finished MUNs
 
 A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days are counted in UTC. Organisers can download a record first, under MUN details.
@@ -49,7 +57,7 @@ Rejected requests are deleted after 14 days. Files must be PDF or Word (.docx), 
 - A free Render server sleeps after 15 minutes without visitors and takes about a minute to wake. Open the site a few minutes before you start. It stays awake while anyone has it open.
 - Do not push new code during a session. The site restarts when you do.
 - Download a backup now and then: log in as the owner, then MUNs, Download backup. Uploaded files are not included.
-- Projector: open a resolution and press Show on the projector. Then press Projector on the chair's Home page. It shows the resolution file, the current amendment and vote results.
+- Projector: in Resolutions, step 2, press Open projector on the computer connected to the big screen. It follows whatever the chair is debating.
 
 ## Settings
 
