@@ -63,7 +63,7 @@ export function NewMun() {
   const next = async e => {
     e.preventDefault(); setErr('');
     if (step === 0 && x.end < x.start) return setErr('The last day is before the first day.');
-    if (step === 0 && d.closes <= d.opens) return setErr('Signups must close after they open.');
+    if (step === 0 && d.closes > Date.now() && d.closes <= d.opens) return setErr('Signups must close after they open.');
     if (step === 1) { const i = x.coms.findIndex(c => !c.name.trim() || !c.abbr.trim() || !c.seats.length); if (i >= 0) { setOpen(i); return setErr(x.coms[i].name.trim() && x.coms[i].abbr.trim() ? `Choose the countries in ${x.coms[i].abbr}.` : `Committee ${i + 1} needs a name and a short name.`); } }
     if (step < 2) return move(step + 1);
     try { const r = await api('do', { ...x, ...d, coms: x.coms.map(c => ({ ...c, topics: c.topics.split('\n') })), a: 'mun.new' }); ls.set(KEY, ''); S.creds = { ...r, title: 'Your MUN is on the site', intro: 'Here are the logins for your chairs. Save or print them, then hand them out. Next you get the link to send to schools.' }; switchMun(r.id); go('#/admin/signups'); } catch (er) { setErr(er.message); }

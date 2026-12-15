@@ -32,13 +32,14 @@ try:
         c.wait_for_selector('.live'); d.wait_for_selector('.vbar'); ids = {p['name']: p['id'] for p in c.evaluate("()=>import('/ui.js').then(m=>m.delegates())")}; v = c.evaluate("()=>import('/ui.js').then(m=>m.list('votes',v=>v.open)[0].id)")
         for n, x in (('Kenya', 'for'), ('Japan', 'for'), ('France', 'against')): c.evaluate(DO, ['vote.cast', {'id': v, 'uid': ids[n], 'v': x}])
         shot(c, 'c-vote'); c.click('.live .more summary'); c.click('text=Cancel this vote'); c.click('.ask'); c.click('text=Stop debate'); shot(c, 'c-pick', wait='.pickr')
-        shot(g, 'o-coms', 'admin/committees', '.clist'); shot(g, 'o-signups', 'admin/signups', '.bigstat'); shot(g, 'o-people', 'admin/people', '.rw')
+        shot(g, 'o-coms', 'admin/committees', '.clist'); shot(g, 'o-people', 'admin/people', '.rw')
         # an organiser's first steps
         a = b.new_context(viewport=dict(width=1100, height=690), device_scale_factor=1.5, timezone_id='Asia/Qatar').new_page(); a.set_default_timeout(8000); a.goto(B + '/#/apply'); a.wait_for_selector('.askf'); a.select_option('select', 'qa')
         for q, v in (('[autocomplete=name]', 'Amal Nasser'), ('[placeholder^=Teacher]', 'Teacher'), ('[autocomplete=organization]', 'Pearl School'), ('[autocomplete=email]', 'amal@pearlschool.example'), ('[inputmode=url]', 'pearlschool.example')): a.fill(q, v)
         shot(a, 'o-ask'); o = b.new_context().new_page(); o.goto(B + '/#/login/chair'); o.fill('input[autocomplete=username]', 'admin123'); o.fill('input[autocomplete=current-password]', 'admin123'); o.click('button[type=submit]'); o.wait_for_selector('.shell')
         t = o.evaluate(DO, ['req.invite', {'person': 'Amal Nasser', 'school': 'Pearl School', 'country': 'qa', 'email': 'amal@pearlschool.example'}])['token']
         a.goto(B + '/#/invite/' + t); a.fill('input[autocomplete=new-password]', 'pearl-school'); a.click('text=Open my account'); a.click('a:has-text("Set up your MUN")'); a.fill('[placeholder^="Doha Youth"]', 'Pearl MUN'); a.fill('[placeholder=DYMUN]', 'PMUN'); a.fill('.field:has-text("City") input', 'Doha'); a.fill('input[type=date] >> nth=0', time.strftime('%Y-%m-%d', time.localtime(time.time() + 60 * 86400))); a.fill('input[type=date] >> nth=1', time.strftime('%Y-%m-%d', time.localtime(time.time() + 61 * 86400))); a.evaluate('document.activeElement.blur()'); shot(a, 'o-new')
+        a.click('text=Continue'); a.fill('[placeholder="Human Rights Council"]', 'Human Rights Council'); a.fill('[placeholder=UNHRC]', 'UNHRC'); a.click('.chips button >> nth=1'); a.click('text=Continue'); a.click('text=Put it on the site'); a.wait_for_selector('dialog .logins'); a.click('dialog [aria-label=Close]'); shot(a, 'o-signups', wait='.bigstat')
         b.close()
 finally: srv.terminate(); shutil.rmtree(data, ignore_errors=True)
 print(sum(f.stat().st_size for f in out.iterdir()) // 1024, 'KB')

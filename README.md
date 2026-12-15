@@ -50,7 +50,7 @@ Organisers type the schedule under Details. Start each day with `Day 1`, then on
 
 ## Signups
 
-Every MUN has a time when signups open and a time when they close. Outside that window nobody can join, and the site shows a login button instead. Once the MUN starts it is shown as Ongoing.
+Every MUN has a time when signups open and a time when they close. Outside that window nobody can join, and the site shows a login button instead. Signups always end when the first day begins, at midnight where the MUN is. From then on it is shown as Ongoing and only organisers can add people.
 
 ## The How it works page
 
