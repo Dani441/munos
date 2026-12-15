@@ -1,0 +1,61 @@
+/* All movement on the site. Each one marks a change: something arriving, opening, or being pressed.
+   It is switched off for people who ask their device for less motion (end of this file). */
+:root{--ease:cubic-bezier(.2,.75,.25,1)}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+@keyframes drop{from{opacity:0;transform:translateY(-10px)}}
+@keyframes growx{from{transform:scaleX(0)}}
+@keyframes growy{from{transform:scaleY(0)}}
+@keyframes bump{40%{transform:scale(1.28)}}
+@keyframes stamp{0%{opacity:0;transform:scale(1.5)}60%{opacity:1;transform:scale(.96)}}
+
+/* pressing and hovering */
+.btn{transition:background .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s var(--ease)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.pri:hover:not(:disabled){box-shadow:0 6px 16px #1257d638}
+.seg button,.chips button,.flow a,.flow b,.nav a,.vbar button,.sched li,.mycard,.todo a,.pickseat button,.rlist>*,.am>button,input,select,textarea{transition:background-color .18s,border-color .18s,color .18s,box-shadow .18s,transform .18s var(--ease)}
+.todo a:hover,.mycard:hover{transform:translateY(-2px);box-shadow:0 8px 20px #08265f1f}
+.pickseat button:hover:not(:disabled),.chips button:active{transform:translateY(-1px)}
+.ic{transition:transform .18s var(--ease)}.back:hover .ic,.crumb:hover .ic,.lback:hover .ic{transform:translateX(-3px)}
+
+/* app: a page arrives, then stays still while live updates come in */
+.main>*{animation:up .34s var(--ease) backwards}.main>:nth-child(2){animation-delay:.04s}.main>:nth-child(3){animation-delay:.08s}.main>:nth-child(n+4){animation-delay:.12s}
+.main.full>.band{animation:fade .3s backwards}.who1>*,.nn>div{animation:up .45s var(--ease) backwards}.nn>div{animation-delay:.1s}
+.homein>section,.hcols>section{animation:up .34s var(--ease) backwards}
+.todo a,.mycard,.rlist>*,.rw,.pt,.mcard,.clist article,.am,.pickr>div,.seats>*,.msg{animation:up .32s var(--ease) backwards}
+:is(.todo,.rlist,.rows,.cards,.clist,.seats,.pickr)>:nth-child(2){animation-delay:.03s}:is(.todo,.rlist,.rows,.cards,.clist,.seats,.pickr)>:nth-child(3){animation-delay:.06s}:is(.todo,.rlist,.rows,.cards,.clist,.seats,.pickr)>:nth-child(4){animation-delay:.09s}:is(.todo,.rlist,.rows,.cards,.clist,.seats,.pickr)>:nth-child(n+5){animation-delay:.12s}
+.meter i{transform-origin:left;animation:growx .8s var(--ease) .15s backwards;transition:width .5s var(--ease)}
+.steps li{position:relative}.steps .ok,.steps .now{animation:fade .5s backwards}
+.bump{display:inline-block;animation:bump .34s var(--ease)}
+.verdict b{display:inline-block;animation:stamp .5s var(--ease) backwards}.screen strong{display:inline-block;animation:stamp .6s var(--ease) backwards}
+.vbar{animation:drop .34s var(--ease) backwards}.live{animation:pop .3s var(--ease) backwards}
+.nav .dot{animation:dot 2s ease-in-out infinite}@keyframes dot{50%{opacity:.35}}
+.menu{transform-origin:top right;animation:pop .16s var(--ease)}
+dialog[open]{animation:pop .24s var(--ease)}dialog[open]::backdrop{animation:fade .24s}
+.toast{animation:drop .3s var(--ease)}
+details[open]>:not(summary){animation:fade .28s}.more>summary::marker,details>summary::marker{color:var(--blue)}
+.login{animation:up .34s var(--ease) backwards}.login:nth-child(2){animation-delay:.05s}.login:nth-child(n+3){animation-delay:.1s}
+
+/* public pages */
+.pnav{transition:box-shadow .2s}
+.rise{opacity:0;transform:translateY(22px);transition:opacity .6s var(--ease),transform .6s var(--ease);transition-delay:calc(var(--i)*70ms)}.rise[data-in]{opacity:1;transform:none}
+.lfloor h1 span{display:inline-block;animation:up .7s var(--ease) backwards}.lfloor h1 span+span{animation-delay:.1s}.lfloor>p{animation:up .6s var(--ease) .25s backwards}.lfloor>.row{animation:up .6s var(--ease) .38s backwards}
+.lhero>img{transform:translateY(calc(var(--sy,0px)*.22));will-change:transform}.lfloor{transform:translateY(calc(var(--sy,0px)*.08))}
+.mlist>article{transition:opacity .6s var(--ease),transform .6s var(--ease),background-color .18s}.mlist>article:hover{background:#f8fbff}
+.cal{transition:background-color .2s,color .2s}.mlist>article:hover .cal{background:var(--blue);color:#fff}
+.lrole li{animation:up .42s var(--ease) calc(var(--i)*70ms) backwards}.lshot img{animation:shot .6s var(--ease) backwards}@keyframes shot{from{opacity:0;transform:translateY(46px)}}
+.lhost .rise:is(ol){opacity:1;transform:none}
+.lhost li>i{transform:scale(0);transition:transform .4s var(--ease) calc(var(--i)*.22s)}.lhost li b,.lhost li{transition:opacity .5s calc(var(--i)*.22s + .1s)}.lhost li::before{transform:scaleX(0);transform-origin:left;transition:transform .34s linear calc(var(--i)*.22s + .12s)}
+.lhost ol[data-in] li>i,.lhost ol[data-in] li::before{transform:none}.lhost ol:not([data-in]) li{opacity:0}
+@media(max-width:560px){.lhost li::before{transform:scaleY(0);transform-origin:top}}
+.munhead .wrap>*{animation:up .5s var(--ease) backwards}.munhead .wrap>:nth-child(2){animation-delay:.05s}.munhead .wrap>:nth-child(n+3){animation-delay:.1s}
+.page>*{animation:up .42s var(--ease) backwards}.page>.guide{animation:none}
+.loginpage main>*{animation:up .45s var(--ease) backwards}.loginpage main>:nth-child(n+3){animation-delay:.07s}.lside>.logo{animation:pop .7s var(--ease) .35s backwards}.lside>img{animation:none}
+.err{animation:nudge .34s}@keyframes nudge{25%{transform:translateX(-5px)}60%{transform:translateX(4px)}}
+.boot{animation:fade .4s .25s backwards}
+
+/* projector and printing stay calm */
+.screen *:not(strong){animation:none}
+@media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}.rise,.lhost li,.lhost li>i,.lhost li::before{opacity:1!important;transform:none!important}.lhero>img,.lfloor{transform:none}}
+@media print{*{animation:none!important}.rise{opacity:1!important;transform:none!important}}

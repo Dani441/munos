@@ -1,4 +1,4 @@
-# Comity
+# MUNdesk
 
 A website for the paperwork of Model UN: signups, research reports, resolutions, amendments, notes, motions, voting, roll call and marking. It does not run the debate itself.
 
@@ -60,6 +60,10 @@ Delegates cannot upload resolutions until the organiser presses **Start the MUN*
 
 Its pictures come from the demo MUN. After changing the design, run `python3 test/shots.py` to take them again. The horseshoe of flags, the browser icons and the link preview picture are drawn by `python3 test/art.py`.
 
+## Changing the address
+
+Render cannot rename an `onrender.com` address. Make a second web service from the same repository with the name you want and the same `DATABASE_URL`, then set `MOVED_TO` on the old one. Never let two copies use the database at once. Or buy a domain and add it under Settings, Custom Domains.
+
 ## Deleting finished MUNs
 
 A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days follow the clock of the MUN's country. Organisers can download a record first, under Details.
@@ -79,6 +83,7 @@ Files must be PDF or Word (.docx), 5 MB at most. Each MUN can store 60 MB.
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string. Without it, data is kept in the `data` folder. |
 | `ADMIN_USER`, `ADMIN_PASS` | First owner login. Only used when there is no owner yet. |
+| `MOVED_TO` | Only for a server at an old address: the new address, such as `https://mundesk.onrender.com`. It then sends everyone there and does not touch the database. |
 | `NO_DNS` | Set to `1` to skip checking that an email domain exists. Used by the tests. |
 | `RESET_ADMIN` | Set to `1` and restart to reset the owner login if you are locked out. Remove it afterwards. |
 

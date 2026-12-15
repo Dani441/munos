@@ -31,24 +31,22 @@ for n, (rx, ry, gap, w) in enumerate([(690, 452, 112, 66), (822, 566, 122, 74), 
 defs = ''.join(f'<symbol id="{c}" viewBox="{re.search(chr(34).join(["viewBox=", "([^", "]+)", ""]), t)[1]}">{body(t)}</symbol>' for c in used for t in [(pub / 'flags' / f'{c}.svg').read_text()])
 (pub / 'hall.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><style>.s{{animation:s .5s cubic-bezier(.2,.8,.3,1) both}}.s rect{{fill:#fff;stroke:#c3d7f7;stroke-width:1.5}}@keyframes s{{from{{opacity:0;transform:translateY(-22px)}}}}@media(prefers-reduced-motion:reduce){{.s{{animation:none}}}}</style><defs>{defs}</defs><g fill="none" stroke="#d6e6fd" stroke-width="14">{"".join(desks)}</g>{"".join(out)}</svg>')
 
-# ---- the mark: a horseshoe table with the chair in the middle, which also reads as a C
-def mark(cx, R, r, dot, o=42):
-    p = lambda a, q: f'{cx + q * math.cos(math.radians(a)):.2f} {32 + q * math.sin(math.radians(a)):.2f}'
-    return f'<path d="M{p(o, R)}A{R} {R} 0 1 1 {p(-o, R)}L{p(-o, r)}A{r} {r} 0 1 0 {p(o, r)}Z"/><circle cx="{cx}" cy="32" r="{dot}"/>'
+# ---- the mark: a horseshoe table with the speaker in the middle, which also reads as an m
+def mark(k=1, w=8.5):  # k scales it inside the tile, w is the thickness
+    return f'<g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="{w}" transform="translate(32 32) scale({k}) translate(-32 -32.5)"><path d="M14.5 47.5V32a17.5 17.5 0 0 1 35 0V47.5M32 47.5V34"/></g>'
 svg = lambda inner: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{inner}</svg>'
-tile = lambda rx, m: svg(f'<rect width="64" height="64" rx="{rx}" fill="#1257d6"/><g fill="#fff">{m}</g>')
-(pub / 'icon.svg').write_text(tile(15, mark(33, 22.5, 13.2, 6.2)))
-print('Logo in ui.js:', mark(33, 30, 17.6, 8.2))
+tile = lambda rx, m: svg(f'<rect width="64" height="64" rx="{rx}" fill="#1257d6"/>{m}')
+(pub / 'icon.svg').write_text(tile(15, mark()))
 with sync_playwright() as pw:
     b = pw.chromium.launch()
     def shot(html, w, h, wait=0):
         p = b.new_page(viewport=dict(width=w, height=h)); p.goto((pub / 'icon.svg').as_uri()); p.goto('about:blank'); p.set_content(html); p.wait_for_timeout(wait); d = p.screenshot(omit_background=True); p.close(); return Image.open(io.BytesIO(d))
     px = lambda s, n: shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{s.replace("<svg ", f"<svg width={n} height={n} ", 1)}', n, n)
-    small = tile(13, mark(33, 24.5, 13.8, 7))  # a little bolder for the tiny sizes
+    small = tile(13, mark(1.12, 8.8))  # a little bolder for the tiny sizes
     ic = [px(small, n) for n in (16, 32, 48)]; ic[2].save(pub / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)], append_images=ic[:2])
-    px(tile(0, mark(33, 20, 11.7, 5.5)), 180).convert('RGB').save(pub / 'apple-touch-icon.png')
-    for n in (192, 512): px(tile(0, mark(33, 19, 11.1, 5.2)), n).convert('RGB').save(pub / f'icon-{n}.png')
+    px(tile(0, mark(.92)), 180).convert('RGB').save(pub / 'apple-touch-icon.png')
+    for n in (192, 512): px(tile(0, mark(.86)), n).convert('RGB').save(pub / f'icon-{n}.png')
     import base64; font = base64.b64encode((pub / 'fonts/ui.woff2').read_bytes()).decode()
-    og = f'''<style>@font-face{{font-family:U;src:url(data:font/woff2;base64,{font});font-weight:400 900}}*{{margin:0}}body{{width:1200px;height:630px;overflow:hidden;background:#fff;position:relative;font-family:U;color:#0c1e42;text-align:center}}.h svg{{position:absolute;width:1480px;left:-140px;top:-30px}}.s{{animation:none!important}}main{{position:absolute;inset:262px 0 0}}h1{{font-size:78px;line-height:1;letter-spacing:-.035em;font-weight:850}}p{{font-size:30px;margin-top:26px;color:#4c6085}}.l{{display:flex;gap:14px;justify-content:center;align-items:center;font-size:38px;font-weight:850;color:#1257d6;margin-top:40px}}</style><div class="h">{(pub / "hall.svg").read_text()}</div><main><h1>Model UN without<br>the paperwork</h1><p>Signups, resolutions, notes and voting</p><div class="l">{(pub / "icon.svg").read_text().replace("<svg ", "<svg width=46 height=46 ", 1)}Comity</div></main>'''
+    og = f'''<style>@font-face{{font-family:U;src:url(data:font/woff2;base64,{font});font-weight:400 900}}*{{margin:0}}body{{width:1200px;height:630px;overflow:hidden;background:#fff;position:relative;font-family:U;color:#0c1e42;text-align:center}}.h svg{{position:absolute;width:1480px;left:-140px;top:-30px}}.s{{animation:none!important}}main{{position:absolute;inset:262px 0 0}}h1{{font-size:78px;line-height:1;letter-spacing:-.035em;font-weight:850}}p{{font-size:30px;margin-top:26px;color:#4c6085}}.l{{display:flex;gap:14px;justify-content:center;align-items:center;font-size:38px;font-weight:850;color:#1257d6;margin-top:40px}}</style><div class="h">{(pub / "hall.svg").read_text()}</div><main><h1>Model UN without<br>the paperwork</h1><p>Signups, resolutions, notes and voting</p><div class="l">{(pub / "icon.svg").read_text().replace("<svg ", "<svg width=46 height=46 ", 1)}MUNdesk</div></main>'''
     shot(og, 1200, 630, 400).convert('RGB').save(pub / 'preview.png', optimize=False); b.close()
 print(k, 'seats,', {f.name: f'{f.stat().st_size / 1024:.1f} KB' for f in map(pub.joinpath, ['hall.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-512.png', 'preview.png'])})

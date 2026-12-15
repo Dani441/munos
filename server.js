@@ -15,6 +15,15 @@ const app = express(), DAY = 864e5, SESS = 14 * DAY;
 app.set('trust proxy', 1); app.disable('x-powered-by');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
+// After a move: the server at the old address only sends people to the new one. It never opens the database,
+// because two servers must not write to it at the same time.
+const MOVED = (process.env.MOVED_TO || '').replace(/\/+$/, '');
+if (MOVED) {
+  app.get('/healthz', (q, r) => r.send('ok'));
+  app.use((q, r) => q.method === 'GET' && !q.path.startsWith('/api') ? r.redirect(301, MOVED + q.originalUrl) : r.status(410).json({ error: `This site has moved to ${MOVED}. Open it there.` }));
+  http.createServer(app).listen(process.env.PORT || 3000, '0.0.0.0', () => console.log('Sending everyone to ' + MOVED));
+  await new Promise(() => {}); // nothing below runs
+}
 app.use((q, r, n) => {
   r.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
   // Only this site's own pages may change anything.
@@ -149,11 +158,11 @@ app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
 app.get('/api/backup', auth, wrap(async (q, r) => {
   if (q.user.role !== 'owner') return r.status(403).send('Only the site owner can do this.');
   const o = { munos: 1, at: new Date().toISOString(), docs: {} }; for (const c of collections()) if (c !== 'sess') o.docs[c] = all(c);
-  r.set('Content-Disposition', `attachment; filename="comity-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
+  r.set('Content-Disposition', `attachment; filename="mundesk-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
 }));
 app.post('/api/restore', auth, express.json({ limit: '40mb' }), wrap(async (q, r) => {
   if (q.user.role !== 'owner') return r.status(403).json({ error: 'Only the site owner can do this.' });
-  const d = q.body?.docs; if (q.body?.munos !== 1 || !d?.users?.some(u => u.role === 'owner')) throw new Bad('That is not a Comity backup file.');
+  const d = q.body?.docs; if (q.body?.munos !== 1 || !d?.users?.some(u => u.role === 'owner')) throw new Bad('That is not a MUNdesk backup file.');
   const keep = q.user, sess = q.sid;
   for (const c of collections()) if (c !== 'sess') all(c).forEach(x => del(c, x.id));
   for (const [c, list] of Object.entries(d)) if (/^[a-z]{2,10}$/.test(c) && c !== 'sess') for (const x of list) if (typeof x?.id === 'string') put(c, x);
@@ -179,6 +188,6 @@ upgrade(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 if (!get('meta', 'demo') && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', at: Date.now() }); } // once, so there is something to look at
 await flush();
 const PORT = process.env.PORT || 3000;
-const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`Comity is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
+const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`MUNdesk is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
 app.locals.persistent = persistent;
 process.on('SIGTERM', async () => { for (const c of clients) c.res.end(); server.close(); await flush().catch(console.error); process.exit(0); });

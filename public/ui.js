@@ -92,7 +92,7 @@ const P = {
    floor: 'M3 20h18M5 20v-7l7-4 7 4v7M12 4v5', points: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7M12 17h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', resolutions: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', notes: 'M4 5h16v11H9l-5 4z', voting: 'M4 12l5 5L20 6', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3.5 2.6 3.5 5.5', documents: 'M3 6h6l2 2h10v11H3z', rules: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5', admin: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', more: 'M5 12h.01M12 12h.01M19 12h.01', x: 'M6 6l12 12M18 6L6 18', up: 'M6 14l6-6 6 6', left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', down: 'M6 10l6 6 6-6', play: 'M7 5l12 7-12 7z', pause: 'M8 5v14M16 5v14', reset: 'M4 5v5h5M4.5 10a8 8 0 1 1-.5 4', screen: 'M3 5h18v11H3zM8 20h8', plus: 'M12 5v14M5 12h14', hand: 'M5 9h14l2 10H3zM8 9V5h8v4', horn: 'M4 10v4h4l7 4V6l-7 4zM18 9c1.5 1.5 1.5 4.5 0 6', sound: 'M4 10v4h4l5 4V6l-5 4zM17 9c1.5 1.5 1.5 4.5 0 6', mute: 'M4 10v4h4l5 4V6l-5 4zM17 10l4 4M21 10l-4 4', out: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4', file: 'M6 3h9l4 4v14H6zM14 3v5h5', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z'
 };
 export const Icon = ({ n, s = 20 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[n]} /></svg>`;
-export const Logo = ({ s = 30 }) => html`<span class="lg"><svg width=${s} height=${s} viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><path d="M55.29 52.07A30 30 0 1 1 55.29 11.93L46.08 20.22A17.6 17.6 0 1 0 46.08 43.78Z" /><circle cx="33" cy="32" r="8.2" /></g></svg>Comity</span>`;
+export const Logo = ({ s = 30 }) => html`<span class="lg"><svg width=${s} height=${s} viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="10.5" stroke-linecap="round"><path d="M9 54V31a23 23 0 0 1 46 0V54M32 54V35" /></g></svg>MUNdesk</span>`;
 // Less common actions stay folded away.
 export const More = ({ t = 'More options', children }) => html`<details class="more"><summary>${t}</summary><div>${children}</div></details>`;
 export const Flag = ({ c, w = 24 }) => c ? html`<img class="flag" src=${`/flags/${c}.svg`} width=${w} height=${w * .75} alt="" loading="lazy" />` : html`<span class="flag none" style=${`width:${w}px;height:${w * .75}px`}></span>`;
@@ -139,5 +139,11 @@ export function SeatPicker({ v, on, lock = [] }) {
     <div class="inline"><${Field} l="Other delegations" h="Organisations, press or historical states. Separate them with commas, or paste a whole list."><input value=${t} onInput=${e => setT(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); typed(); } }} /><//><label class="check"><input type="checkbox" checked=${o} onChange=${e => setO(e.target.checked)} />Observers, no vote on resolutions</label><button type="button" class="btn" disabled=${!t.trim()} onClick=${typed}>Add</button></div></div>`;
 }
 export const dayAfter = d => fmtDay(new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10));
+// Rises into place the first time it is scrolled into view. "i" staggers items in a row.
+const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.setAttribute('data-in', ''); seen.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
+export function Rise({ as = 'div', i = 0, c = '', children, ...rest }) {
+  const r = useRef(); useEffect(() => { const e = r.current; if (!seen) { e.setAttribute('data-in', ''); return; } seen.observe(e); return () => seen.unobserve(e); }, []);
+  return html`<${as} ref=${r} class=${'rise ' + c} style=${`--i:${i}`} ...${rest}>${children}<//>`;
+}
 export const go = h => { location.hash = h; };
 export { CNAME, COUNTRIES, MOTIONS, RESO_STATUS };

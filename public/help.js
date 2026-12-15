@@ -1,5 +1,5 @@
 // How it works: short steps with real screenshots. Pictures are made by test/shots.py.
-import { html, S, Seg, Icon, go } from '/ui.js';
+import { html, S, Rise, Seg, Icon, go } from '/ui.js';
 const G = {
   chair: ['For chairs', [
     ['c-home', 'See what needs you', 'Home counts what is waiting. Tap a number to go straight to it. Under Research, upload your research report so every delegate can read it.'],
@@ -29,6 +29,6 @@ const FAQ = [['How do I get my login?', 'It appears on your screen as soon as yo
 export function HelpPage({ who }) {
   const k = G[who] ? who : 'chair', [t, steps] = G[k];
   return html`<div class="guide"><div class="ghead"><h1>How it works</h1><button type="button" class="btn" onClick=${() => go(S.back || '#/')}><${Icon} n="x" s=${18} />Close</button></div><${Seg} label="Guide" v=${k} on=${x => { location.hash = '#/help/' + x; }} opts=${Object.entries(G).map(([a, b]) => [a, b[0]])} />
-    <ol aria-label=${t}>${steps.map(([img, h, p], i) => html`<li key=${img}><div><b>${i + 1}</b><h2>${h}</h2><p>${p}</p></div><img src=${`/help/${img}.webp`} alt=${'Screenshot: ' + h} width="1100" height="690" loading=${i > 1 ? 'lazy' : 'eager'} /></li>`)}</ol>
+    <ol aria-label=${t}>${steps.map(([img, h, p], i) => html`<${Rise} as="li" key=${img}><div><b>${i + 1}</b><h2>${h}</h2><p>${p}</p></div><img src=${`/help/${img}.webp`} alt=${'Screenshot: ' + h} width="1100" height="690" loading=${i > 1 ? 'lazy' : 'eager'} /><//>`)}</ol>
     <section class="faq"><h2>Questions</h2>${FAQ.map(([q, a]) => html`<details><summary>${q}</summary><p>${a}</p></details>`)}</section></div>`;
 }
