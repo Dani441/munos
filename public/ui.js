@@ -14,7 +14,7 @@ export const now = () => Date.now() + offset;
 export const list = (k, f) => { const a = []; for (const x in D) if (x.startsWith(k + '/') && (!f || f(D[x]))) a.push(D[x]); return a; };
 export const one = (k, id) => D[k + '/' + id];
 export const me = () => D.me || {};
-export const isAdm = () => ['admin', 'owner'].includes(me().role);
+export const isAdm = () => ['admin', 'host', 'owner'].includes(me().role);
 export const isOwner = () => me().role === 'owner';
 export const isChair = () => me().role !== 'delegate';
 export const com = () => D.com;
@@ -71,7 +71,8 @@ function notify(set, old) {
     if (c === 'amends' && ch && !o) say(`Amendment from ${name(v.by)}`, '#/resolutions/' + v.rid);
     if (c === 'motions' && ch && !o) say(`Motion from ${name(v.from)}`, '#/motions');
     if (c === 'votes' && !ch && !v.open && o?.open) say(`${v.title}: ${v.result.pass ? 'passed' : 'failed'}`, '#/motions');
-    if (c === 'muns' && v.status === 'pending' && o?.status !== 'pending') say(`New MUN request: ${v.name}`, '#/muns');
+    if (c === 'reqs' && v.status === 'waiting' && !o) say(`${v.school} wants to host a MUN`, '#/schools');
+    if (c === 'muns' && isOwner() && !o) say(`New MUN: ${v.name}`, '#/muns');
     if (k === 'mun' && o && o.status !== v.status && isAdm() && !isOwner()) say(v.status === 'live' ? 'Your MUN has been approved' : 'Your MUN’s status changed', '#/admin');
   }
 }

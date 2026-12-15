@@ -5,8 +5,9 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
-import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, applyMun, joinMun, archive, Bad } from './lib/logic.js';
+import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, archive, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
+import { askHost, seeInvite, takeInvite } from './lib/hosts.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -47,6 +48,7 @@ app.post('/api/login', json, wrap(async (q, r) => {
   if (f && f.until > Date.now()) return r.status(429).json({ error: `Too many tries. Wait ${Math.ceil((f.until - Date.now()) / 1000)} seconds.` });
   const u = all('users', x => x.username === name)[0], ok = await check(q.body?.password ?? '', u?.hash || dummy);
   if (!u || !ok) { const n = (f?.n || 0) + 1; fails.set(key, { n, at: Date.now(), until: n >= 6 ? Date.now() + Math.min(300, 15 * 2 ** (n - 6)) * 1000 : 0 }); return r.status(401).json({ error: 'Wrong username or password.' }); }
+  if (u.blocked) return r.status(403).json({ error: 'This account has been blocked by the site owner.' });
   const as = q.body.as;
   if (as === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'This is a chair account. Switch to “Chair or organiser” above.', other: 'chair' });
   if (as === 'chair' && u.role === 'delegate') return r.status(403).json({ error: 'This is a delegate account. Switch to “Delegate” above.', other: 'delegate' });
@@ -65,7 +67,9 @@ app.post('/api/password', auth, json, wrap(async (q, r) => {
 app.get('/api/public', (q, r) => r.json({ in: !!q.user, muns: q.user ? undefined : listed().map(pubMun) }));
 app.get('/api/mun/:id', (q, r) => { const m = munPage(q.params.id); m ? r.json(m) : r.status(404).json({ error: 'This MUN is not listed any more.' }); });
 const human = b => { if (b?.url2) throw new Bad('Something went wrong. Please try again.'); }; // a hidden box only bots fill in
-app.post('/api/apply', json, wrap(async (q, r) => { human(q.body); limit(q, 'apply', 8, 24); const cred = await applyMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
+app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24); await askHost(q.body || {}, () => limit(q, 'request', 5, 24)); await flush(); touch(); r.json({ ok: true }); }));
+app.get('/api/invite/:t', wrap((q, r) => r.set('Cache-Control', 'no-store').json(seeInvite(q.params.t))));
+app.post('/api/invite', json, wrap(async (q, r) => { limit(q, 'invite', 60, 1); const id = await takeInvite(q.body || {}); enter(q, r, id); await flush(); touch(); r.json({ ok: true }); }));
 app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join', 120, 1); const cred = await joinMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
 
 /* ---------- live updates: one event stream per open tab, sending only what changed ---------- */
@@ -80,7 +84,7 @@ function push(c) {
 }
 // Only the committee that changed is recalculated. Without an id, everyone is.
 let timer, changed = new Set();
-const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && u.role !== 'owner' && !ch.has('*') && !ch.has(isAdm(u) ? 'm' + u.mid : u.cid)) continue; try { push(c); } catch (e) { console.error(e); } } }, 60); };
+const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && !['owner', 'host'].includes(u.role) && !ch.has('*') && !ch.has(isAdm(u) ? 'm' + u.mid : u.cid)) continue; try { push(c); } catch (e) { console.error(e); } } }, 60); };
 const kick = () => touch();
 app.get('/api/stream', auth, (q, r) => {
   r.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }); r.flushHeaders(); r.write('retry: 2000\n\n');
@@ -96,15 +100,15 @@ app.post('/api/do', auth, json, wrap(async (q, r) => {
   const b = q.body || {}, a = Object.hasOwn(actions, b.a) ? actions[b.a] : null, u = q.user;
   if (!a) throw new Bad('Unknown action.');
   const [role, fn, flag] = a;
-  if (role === 'owner' && u.role !== 'owner' || role === 'admin' && !isAdm(u) || role === 'chair' && u.role === 'delegate' || role === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'Your account cannot do that.' });
-  const m = get('muns', u.role === 'owner' ? b.mid : u.mid); let c = get('coms', isAdm(u) ? b.cid : u.cid); if (c?.mid !== m?.id) c = null;
-  if (role !== 'owner') {
+  if (role === 'owner' && u.role !== 'owner' || role === 'host' && u.role !== 'host' || role === 'admin' && !isAdm(u) || role === 'chair' && u.role === 'delegate' || role === 'delegate' && u.role !== 'delegate') return r.status(403).json({ error: 'Your account cannot do that.' });
+  const m = munOf(u, b.mid); let c = get('coms', isAdm(u) ? b.cid : u.cid); if (c?.mid !== m?.id) c = null;
+  if (role !== 'owner' && role !== 'host') {
     if (!m) throw new Bad('Choose a MUN first.');
     if (m.status !== 'live' && u.role !== 'owner' && flag !== 'pre') throw new Bad(m.status === 'paused' ? 'This MUN has been paused by the site owner.' : 'This MUN has not been approved yet.');
     if (!c && !flag) throw new Bad('Choose a committee first.');
   }
   let out; try { out = await fn(u, b, c, m); } finally { touch(flag ? null : c.id); }
-  await flush(); r.json({ ok: true, ...(out?.creds ? { creds: out.creds, skipped: out.skipped, id: out.id } : b.a.endsWith('.save') && out?.id ? { id: out.id } : {}) });
+  await flush(); r.json({ ok: true, ...(out?.token ? { token: out.token, id: out.id, signal: out.signal } : out?.creds ? { creds: out.creds, skipped: out.skipped, id: out.id } : b.a.endsWith('.save') && out?.id ? { id: out.id } : {}) });
 }));
 
 /* ---------- files ---------- */
@@ -114,7 +118,7 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
   if (!TYPES[ext]) throw new Bad('Use a PDF or a Word file (.docx).');
   if (!Buffer.isBuffer(q.body) || !q.body.length) throw new Bad('That file is empty.');
   if (q.user.role === 'delegate' && all('files', f => f.by === q.user.id).length >= 40) throw new Bad('You have uploaded too many files. Delete some first.');
-  const mid = q.user.mid || get('coms', String(q.query.cid || ''))?.mid || null, m = get('muns', mid), sum = l => l.reduce((n, f) => n + f.size, 0) + q.body.length;
+  const cm = get('coms', String(q.query.cid || ''))?.mid, mid = q.user.mid || cm && munOf(q.user, cm)?.id === cm && cm || null, m = get('muns', mid), sum = l => l.reduce((n, f) => n + f.size, 0) + q.body.length;
   if (q.user.role !== 'owner' && m?.status !== 'live') throw new Bad('This MUN has not been approved yet.');
   if (sum(all('files', f => f.mid === mid)) > 60e6) throw new Bad('This MUN has used its 60 MB of file space. Delete some files first.');
   if (sum(all('files')) > 800e6) throw new Bad('The server’s file space is full. Tell the site owner.');
@@ -124,7 +128,7 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
   put('files', { id, name, size: q.body.length, type: ext, by: q.user.id, mid, cid: q.user.cid, at: Date.now() }); await flush();
   r.json({ id, name, size: q.body.length, type: ext });
 }));
-const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && d.cid === u.cid ).length;
+const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || u.role === 'host' && get('muns', f.mid)?.host === u.id || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && d.cid === u.cid ).length;
 const pages = new Map(); // the last few Word files, already turned into HTML
 app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
   const f = get('files', q.params.id); if (!f || !canRead(q.user, f)) return r.status(404).send('That file is not available.');
@@ -152,7 +156,7 @@ app.post('/api/restore', auth, express.json({ limit: '40mb' }), wrap(async (q, r
   all('sess', s => s.id !== sess).forEach(s => del('sess', s.id)); await flush(); touch(); r.json({ ok: true });
 }));
 app.get('/api/archive', auth, (q, r) => {
-  const m = isAdm(q.user) && get('muns', q.user.role === 'owner' ? String(q.query.mid) : q.user.mid); if (!m) return r.status(403).send('Only organisers can do this.');
+  const m = isAdm(q.user) && munOf(q.user, String(q.query.mid)); if (!m) return r.status(403).send('Only organisers can do this.');
   r.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(m.name.replace(/[^\p{L}\p{N} _-]/gu, '') + '.html')}` }).send(archive(m));
 });
 app.use('/api', (q, r) => r.status(404).json({ error: 'Not found.' }));

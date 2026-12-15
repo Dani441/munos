@@ -4,8 +4,8 @@ A website for the paperwork of Model UN: signups, research reports, resolutions,
 
 | Who | What they do |
 | --- | --- |
-| Site owner | You. Approves or rejects every MUN before it is listed. |
-| Organiser | Applies to list a MUN, manages its committees and accounts, hands out chair logins. |
+| Site owner | You. Checks schools and invites them. |
+| Organiser | A school you invited. Sets up its MUNs, manages committees and accounts, hands out chair logins. |
 | Chair | Uploads research reports, reviews resolutions, checks notes, opens votes, takes the roll and marks one committee. |
 | Delegate | Registers for a country and gets a login straight away. |
 
@@ -23,12 +23,22 @@ The MUNs page warns you if the database is not connected.
 
 ## How a MUN gets on the site
 
-1. A school fills in **Register your MUN**: school, dates, committees, countries and number of chairs. It gets an organiser login.
-2. You log in under **Chair or organiser** and open **MUNs**. Check the request, then approve or reject it.
-3. The organiser logs in again and opens the chair logins, which were created on approval.
-4. Delegates find the MUN under their country, choose a committee and a country, and get a login.
+1. A school presses **Host a MUN** and asks for an organiser account. Nothing is emailed to you. The request appears under **Schools** when you log in.
+2. Each request shows whether the email address belongs to the school's website, and links to the website and a web search. Check that the school is real.
+3. Press **Approve**. The site makes a one-time link and writes the email for you. You send it from your own mailbox, to the school's address only. Whoever can open that mailbox gets the account, and that is the proof.
+4. The organiser chooses a password and sets up the MUN. It goes on the site straight away, with a login for every chair.
+5. Delegates find the MUN under their country, choose a committee and a country, and get a login.
 
-The site does not send emails. You see new requests when you log in, and organisers see your answer when they log in.
+If a school contacts you directly, press **Invite a school** instead. Under **Accounts** you can send a new password link, block a school (which pauses its MUNs) or delete it. A school keeps its account for its next MUN.
+
+The site itself does not send emails.
+
+### What stops spam
+
+- A hidden box that only bots fill in.
+- Five requests a day from one network, one for each email address, and five waiting from one school.
+- Throwaway addresses, and addresses that cannot receive email, are refused.
+- Requests are deleted after 30 days. An invite works once, for 14 days. Only a fingerprint of the link is stored.
 
 ## The demo MUN
 
@@ -36,7 +46,7 @@ The first time the server starts it adds a made-up MUN called Demo MUN. Log in a
 
 ## Schedules
 
-Organisers type the schedule under MUN details. Start each day with `Day 1`, then one event per line with its time first, such as `09:00 Opening ceremony`. Everyone in the MUN sees what is on now and next.
+Organisers type the schedule under Details. Start each day with `Day 1`, then one event per line with its time first, such as `09:00 Opening ceremony`. Everyone in the MUN sees what is on now and next.
 
 ## Signups
 
@@ -48,9 +58,9 @@ Its pictures come from the demo MUN. After changing the design, run `python3 tes
 
 ## Deleting finished MUNs
 
-A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days are counted in UTC. Organisers can download a record first, under MUN details.
+A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days are counted in UTC. Organisers can download a record first, under Details.
 
-Rejected requests are deleted after 14 days. Files must be PDF or Word (.docx), 5 MB at most. Each MUN can store 60 MB.
+Files must be PDF or Word (.docx), 5 MB at most. Each MUN can store 60 MB.
 
 ## On the day
 
@@ -65,6 +75,7 @@ Rejected requests are deleted after 14 days. Files must be PDF or Word (.docx), 
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string. Without it, data is kept in the `data` folder. |
 | `ADMIN_USER`, `ADMIN_PASS` | First owner login. Only used when there is no owner yet. |
+| `NO_DNS` | Set to `1` to skip checking that an email domain exists. Used by the tests. |
 | `RESET_ADMIN` | Set to `1` and restart to reset the owner login if you are locked out. Remove it afterwards. |
 
 ## Run it on your computer

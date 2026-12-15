@@ -1,6 +1,7 @@
 // What people see before they log in: the landing page, MUN listings, delegate registration and MUN applications.
 import { html, useState, useEffect, useRef, S, draw, api, toast, plural, Icon, Flag, Btn, Seg, Modal, Empty, Field, Toasts, Logo, when, CNAME, HOSTS, fmtDates, daysTo, go } from '/ui.js';
-import { ComFields, MunFields, newCom, Creds, defaultSignup } from '/pages.js';
+import { Creds } from '/pages.js';
+import { Ask, Invite, Trap } from '/schools.js';
 import { Schedule } from '/schedule.js';
 import { HelpPage } from '/help.js';
 
@@ -15,8 +16,8 @@ const Top = ({ plain }) => html`<nav class=${'top' + (plain ? ' plain' : '')} ar
 
 export function Site({ r, Login }) {
   const [p, id] = r; let x = null;
-  if (p === 'login') return html`<${Login} />`;
-  if (p === 'mun' && id) x = html`<${MunPage} id=${id} key=${id} />`; else if (p === 'apply') x = html`<${Apply} />`; else if (p === 'help') x = html`<${Top} plain /><main class="wrap page"><${HelpPage} who=${id} /></main>`;
+  if (p === 'login') return html`<${Login} to=${id} />`;
+  if (p === 'mun' && id) x = html`<${MunPage} id=${id} key=${id} />`; else if (p === 'apply' || p === 'invite' && id) x = html`<${Top} plain /><main class="wrap page apply">${p === 'apply' ? html`<${Ask} country=${guess()} />` : html`<${Invite} token=${id} key=${id} />`}</main>`; else if (p === 'help') x = html`<${Top} plain /><main class="wrap page"><${HelpPage} who=${id} /></main>`;
   return html`${x || html`<${Landing} to=${p} />`}<footer class="foot"><div><b><${Logo} /></b><a href="#/muns">Find a MUN</a><a href="#/apply">Host a MUN</a><a href="#/help">How it works</a></div></footer><${Toasts} />${S.creds && html`<${Creds} r=${S.creds} close=${S.creds.go} />`}`;
 }
 
@@ -25,7 +26,7 @@ function Landing({ to }) {
   const list = useRef(); useEffect(() => { if (to === 'muns') list.current?.scrollIntoView(); }, [to]);
   return html`<header class="hero"><${Top} /><div class="hin"><h1>Model UN without the paperwork</h1><p>Sign up, hand in resolutions, pass notes and vote, all in one place.</p><div class="row"><a class="btn white" href="#/muns" onClick=${e => { if (to === 'muns') { e.preventDefault(); list.current.scrollIntoView(); } }}>Find a MUN</a><a class="btn line" href="#/apply">Host a MUN</a></div></div><${Hall} /></header>
     <div ref=${list} class="anchor"><${Listing} /></div>
-    <section class="wrap host"><div><h2>Hosting a MUN?</h2><p>List it here for free. A person checks every request, which keeps spam out.</p><a class="btn pri" href="#/apply">Host a MUN</a></div><ol><li><b>Fill in the form</b>School, dates, committees, countries and chairs.</li><li><b>Wait for approval</b>Log in at any time to see the answer.</li><li><b>Hand out chair logins</b>Chairs upload their research reports.</li><li><b>Delegates register</b>Each one gets a login straight away.</li></ol></section>`;
+    <section class="wrap host"><div><h2>Hosting a MUN?</h2><p>It is free. Every school is checked before it gets an account, which keeps fake MUNs off the site.</p><a class="btn pri" href="#/apply">Host a MUN</a></div><ol><li><b>Ask for an account</b>Use your school email address.</li><li><b>Open your invite</b>It arrives by email once the school is checked.</li><li><b>Set up your MUN</b>Dates, committees and countries. Chair logins are made for you.</li><li><b>Send schools the link</b>Delegates sign up and get a login straight away.</li></ol></section>`;
 }
 // What a visitor can do with a MUN right now.
 const standing = m => { const left = m.seats - m.taken, on = daysTo(m.start) <= 0; return { on, left, go: m.signup === 'open' && left > 0, tag: on ? 'Ongoing' : m.signup === 'soon' ? 'Opens soon' : m.signup === 'closed' ? 'Signups closed' : left ? '' : 'Full', text: m.signup === 'soon' ? `Signups open ${when(m.opens)}` : m.signup === 'open' && left ? `${plural(left, 'place')} left${m.closes ? `. Closes ${when(m.closes)}` : ''}` : m.signup === 'open' ? 'Every place is taken' : 'Signups have closed' }; };
@@ -58,26 +59,4 @@ function Join({ m, c, x, close }) {
   const [f, setF] = useState({ person: '', school: '', code: '', url2: '' }), [err, setErr] = useState(''), up = k => e => setF({ ...f, [k]: e.target.value });
   const send = async e => { e.preventDefault(); setErr(''); try { const r = await api('join', { ...f, com: c.id, seat: x.n }); close(); S.creds = { creds: [r.cred], title: `You are ${x.n}`, intro: `You are signed up for ${c.name} at ${m.name}, ${fmtDates(m.start, m.end)}. Use this login on any phone or laptop.`, next: 'I saved it. Go to my dashboard', go: () => { history.replaceState(null, '', '#/home'); enter(); } }; draw(); } catch (er) { setErr(er.message); } };
   return html`<${Modal} title="Sign up" close=${close}><form onSubmit=${send}><div class="placard big lt"><${Flag} c=${x.k} w=${60} /><b>${x.n}</b></div><p>${c.name}, ${m.name}${x.o ? '. This is an observer seat: you can speak, but not vote on resolutions.' : ''}</p><${Field} l="Your full name"><input required maxlength="80" autocomplete="name" value=${f.person} onInput=${up('person')} /><//><${Field} l="Your school"><input required maxlength="120" autocomplete="organization" value=${f.school} onInput=${up('school')} /><//>${m.code && html`<${Field} l="Signup code" h="The organisers gave this to your school."><input required maxlength="30" value=${f.code} onInput=${up('code')} /><//>`}<${Trap} v=${f.url2} on=${up('url2')} /><p class="mute">Only the chairs and organisers see your name and school.</p>${err && html`<p class="err" role="alert">${err}</p>`}<div class="end"><${Btn} type="submit" c="pri">Sign up and get my login<//></div></form><//>`;
-}
-const Trap = ({ v, on }) => html`<label class="trap" aria-hidden="true">Leave this empty<input tabindex="-1" autocomplete="off" value=${v} onInput=${on} /></label>`;
-
-/* ---------- apply to list a MUN ---------- */
-const blank = () => ({ name: '', short: '', school: '', country: guess(), city: '', venue: '', start: '', end: '', about: '', schedule: '', info: '', fee: '', help: '', website: '', url2: '', contact: { name: '', role: '', email: '', phone: '' }, coms: [{ ...newCom(), id: 1 }] });
-function Apply() {
-  const [x, setX] = useState(() => { try { return { ...blank(), ...JSON.parse(ls.get('munos-apply')) }; } catch { return blank(); } }), [step, setStep] = useState(0), [err, setErr] = useState(''), [open, setOpen] = useState(0), up = b => setX(v => ({ ...v, ...b })), T = ['About the MUN', 'Committees', 'About you'];
-  useEffect(() => { ls.set('munos-apply', JSON.stringify(x)); }, [x]);
-  const upC = (i, b) => up({ coms: x.coms.map((c, j) => j === i ? { ...c, ...b } : c) }), move = n => { setErr(''); setStep(n); scrollTo(0, 0); };
-  const next = async e => {
-    e.preventDefault(); setErr('');
-    if (step === 0 && x.end < x.start) return setErr('The last day is before the first day.');
-    if (step === 1) { const i = x.coms.findIndex(c => !c.name.trim() || !c.abbr.trim() || !c.seats.length); if (i >= 0) { setOpen(i); return setErr(x.coms[i].name.trim() && x.coms[i].abbr.trim() ? `Choose the countries in ${x.coms[i].abbr}.` : `Committee ${i + 1} needs a name and a short name.`); } }
-    if (step === 0 && x.closes <= x.opens) return setErr('Signups must close after they open.');
-    if (step < 2) return move(step + 1);
-    try { const r = await api('apply', { ...x, ...defaultSignup(x), coms: x.coms.map(c => ({ ...c, topics: c.topics.split('\n') })) }); ls.set('munos-apply', ''); S.creds = { creds: [r.cred], title: 'Your request has been sent', intro: 'This is your organiser login. Use it to see when your MUN is approved and to get your chair logins.', next: 'I saved it. Continue', go: () => { history.replaceState(null, '', '#/admin'); enter(); } }; draw(); } catch (er) { setErr(er.message); }
-  };
-  return html`<${Top} plain /><main class="wrap page apply"><div><h1>Host a MUN</h1><p class="mute">A person checks every request before it is listed. Your answers are kept on this device until you send them.</p></div>
-    <ol class="stepper">${T.map((t, i) => html`<li class=${i === step ? 'now' : i < step ? 'ok' : ''}><button type="button" disabled=${i >= step} onClick=${() => move(i)}>${i + 1}. ${t}</button></li>`)}</ol>
-    <form onSubmit=${next}>${step === 0 ? html`<section class="panel"><${MunFields} signup x=${{ ...x, ...defaultSignup(x) }} up=${up} /></section>` : step === 1 ? html`${x.coms.map((c, i) => html`<section class="panel" key=${c.id}><header><button type="button" class="comtog" aria-expanded=${open === i} onClick=${() => setOpen(open === i ? -1 : i)}><b>${c.name || `Committee ${i + 1}`}</b><small>${plural(c.seats.length, 'delegation')}, ${plural(c.chairs, 'chair')}</small></button>${x.coms.length > 1 && html`<${Btn} c="sm no" confirm on=${() => { up({ coms: x.coms.filter((_, j) => j !== i) }); setOpen(-1); }}>Remove<//>`}</header>${open === i && html`<${ComFields} x=${c} up=${b => upC(i, b)} />`}</section>`)}${x.coms.length < 20 && html`<button type="button" class="btn" onClick=${() => { up({ coms: [...x.coms, { ...newCom(), style: x.coms.at(-1).style, id: Date.now() }] }); setOpen(x.coms.length); }}><${Icon} n="plus" />Add another committee</button>`}`
-      : html`<section class="panel"><${MunFields} contact x=${x} up=${up} /><${Trap} v=${x.url2} on=${e => up({ url2: e.target.value })} /></section><section class="panel"><h2>Check before you send</h2><dl class="facts"><dt>MUN</dt><dd>${x.name}</dd><dt>School</dt><dd>${x.school}</dd><dt>When</dt><dd>${fmtDates(x.start, x.end)}</dd><dt>Where</dt><dd>${x.city}, ${CNAME[x.country]}</dd><dt>Signups close</dt><dd>${when(defaultSignup(x).closes)}</dd><dt>Committees</dt><dd>${x.coms.map(c => html`<div>${c.abbr}: ${plural(c.seats.length, 'delegation')}, ${plural(c.chairs, 'chair')}</div>`)}</dd></dl></section>`}
-      ${err && html`<p class="err" role="alert">${err}</p>`}<div class="end">${step > 0 && html`<button type="button" class="btn" onClick=${() => move(step - 1)}>Back</button>`}<${Btn} type="submit" c="pri">${step < 2 ? 'Continue' : 'Send for approval'}<//></div></form></main>`;
 }
