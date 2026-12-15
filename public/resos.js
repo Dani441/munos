@@ -18,10 +18,10 @@ export function ResosPage({ tab, id }) {
 function Mine() {
   const [add, setAdd] = useState(false), u = me(), c = com(), all = list('resos').sort((a, b) => b.updated - a.updated), mine = all.filter(r => r.by === u.id), rest = all.filter(r => r.by !== u.id);
   const row = r => html`<a href=${'#/resolutions/' + r.id} key=${r.id}><${Flag} c=${person(r.by).country} w=${36} /><div><b>${r.code ? r.code + ': ' : ''}${r.title}</b><small>${name(r.by)}${r.co.some(x => x.uid === u.id && x.ok) ? ', you are an ally' : ''}</small></div>${r.co.some(x => x.uid === u.id && x.ok === null) ? html`<span class="tag submitted">Needs your answer</span>` : html`<${Tag} s=${r.status} />`}</a>`;
-  return html`<div class="head"><h1>Resolutions</h1>${!u.observer && html`<${Btn} c="pri" on=${() => setAdd(true)}>Upload a resolution<//>`}</div>
-    ${!c.cfg.resos ? html`<p class="callout">The chair is not accepting resolutions right now.</p>` : c.cfg.due && html`<p class="mute">${c.cfg.due < Date.now() ? 'The deadline was' : 'Due by'} ${when(c.cfg.due)}.</p>`}
+  return html`<div class="head"><h1>Resolutions</h1>${!u.observer && D.mun.on && html`<${Btn} c="pri" on=${() => setAdd(true)}>Upload a resolution<//>`}</div>
+    ${!D.mun.on ? html`<p class="callout">You can upload resolutions once the organiser starts the MUN.</p>` : !c.cfg.resos ? html`<p class="callout">The chair is not accepting resolutions right now.</p>` : c.cfg.due && html`<p class="mute">${c.cfg.due < Date.now() ? 'The deadline was' : 'Due by'} ${when(c.cfg.due)}.</p>`}
     ${mine.map(r => html`<a class="mycard" href=${'#/resolutions/' + r.id} key=${r.id}><b>${r.title}</b><${Steps} r=${r} /></a>`)}
-    ${rest.length > 0 && html`<section>${mine.length > 0 && html`<h2>Others</h2>`}<div class="rlist">${rest.map(row)}</div></section>`}${!all.length && html`<${Empty} t="No resolutions yet. Upload yours as a PDF or Word file." />`}${add && html`<${Form} close=${() => setAdd(false)} />`}`;
+    ${rest.length > 0 && html`<section>${mine.length > 0 && html`<h2>Others</h2>`}<div class="rlist">${rest.map(row)}</div></section>`}${!all.length && D.mun.on && html`<${Empty} t="No resolutions yet. Upload yours as a PDF or Word file." />`}${add && html`<${Form} close=${() => setAdd(false)} />`}`;
 }
 function Form({ r, close }) {
   const c = com(), [x, setX] = useState({ title: r?.title || '', topic: r?.topic ?? (c.topics.length === 1 ? c.topics[0] : ''), co: r ? r.co.filter(y => y.ok !== false).map(y => y.uid) : [], file: r?.file || null }), [b, setB] = useState(false), up = v => setX(o => ({ ...o, ...v }));

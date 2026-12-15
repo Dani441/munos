@@ -73,6 +73,7 @@ function notify(set, old) {
     if (c === 'votes' && !ch && !v.open && o?.open) say(`${v.title}: ${v.result.pass ? 'passed' : 'failed'}`, '#/motions');
     if (c === 'reqs' && v.status === 'waiting' && !o) say(`${v.school} wants to host a MUN`, '#/schools');
     if (c === 'muns' && isOwner() && !o) say(`New MUN: ${v.name}`, '#/muns');
+    if (k === 'mun' && o && v.on && !o.on && !isAdm()) say(ch ? 'The MUN has started' : 'The MUN has started. You can upload resolutions now.', '#/resolutions');
     if (k === 'mun' && o && o.status !== v.status && isAdm() && !isOwner()) say(v.status === 'live' ? 'Your MUN has been approved' : 'Your MUN’s status changed', '#/admin');
   }
 }
@@ -137,5 +138,6 @@ export function SeatPicker({ v, on, lock = [] }) {
     <div class="chips tall">${v.filter(x => !x.k).map(x => html`<button type="button" key=${x.n} aria-pressed="true" onClick=${() => rm(x.n)}>${x.n}${x.o ? ' (observer)' : ''}</button>`)}${COUNTRIES.filter(([k, n]) => k !== 'un' && n.toLowerCase().includes(q.toLowerCase())).map(([k, n]) => html`<button type="button" key=${k} aria-pressed=${has(n)} onClick=${() => has(n) ? rm(n) : add([{ k, n, o: false }])}><${Flag} c=${k} w=${20} />${n}</button>`)}</div>
     <div class="inline"><${Field} l="Other delegations" h="Organisations, press or historical states. Separate them with commas, or paste a whole list."><input value=${t} onInput=${e => setT(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); typed(); } }} /><//><label class="check"><input type="checkbox" checked=${o} onChange=${e => setO(e.target.checked)} />Observers, no vote on resolutions</label><button type="button" class="btn" disabled=${!t.trim()} onClick=${typed}>Add</button></div></div>`;
 }
+export const dayAfter = d => fmtDay(new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10));
 export const go = h => { location.hash = h; };
 export { CNAME, COUNTRIES, MOTIONS, RESO_STATUS };

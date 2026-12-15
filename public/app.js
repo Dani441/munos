@@ -37,8 +37,8 @@ function App() {
   const [, f] = useState(0), [menu, setMenu] = useState(false); setRedraw(() => f(x => x + 1));
   const route = () => location.hash.replace(/^#\/?/, '').split('/'), [r, setR] = useState(route());
   useEffect(() => { document.querySelector('.nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [r[0], S.ready]);
-  useEffect(() => { const h = () => { setR(route()); setMenu(false); scrollTo(0, 0); }; addEventListener('hashchange', h); setR(route()); return () => removeEventListener('hashchange', h); }, []);
-  if (S.pub || r[0] === 'invite') return html`<${Site} r=${r} Login=${Login} />`;
+  useEffect(() => { const h = e => { const was = new URL(e.oldURL).hash; if (route()[0] === 'help' && !was.startsWith('#/help')) S.back = was || '#/'; setR(route()); setMenu(false); scrollTo(0, 0); }; addEventListener('hashchange', h); setR(route()); return () => removeEventListener('hashchange', h); }, []);
+  if (S.pub || r[0] === 'invite' || r[0] === 'mun' && r[1]) return html`<${Site} r=${r} Login=${Login} />`;
   if (!S.ready) return html`<p class="boot">Opening Comity…</p>`;
   const u = me(), ch = isChair(), adm = isAdm(), own = isOwner(), m = D.mun, c = com(), b = badges(), n = Object.values(b).reduce((a, x) => a + x, 0); document.title = (n ? `(${n}) ` : '') + 'Comity' + (c ? ' ' + c.abbr : '');
   if (r[0] === 'screen') { if (adm && r[1] && S.cid !== r[1] && one('coms', r[1])) { setTimeout(() => switchCom(r[1])); return null; } if (c) return html`<${Screen} />`; }

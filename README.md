@@ -50,7 +50,11 @@ Organisers type the schedule under Details. Start each day with `Day 1`, then on
 
 ## Signups
 
-Every MUN has a time when signups open and a time when they close. Outside that window nobody can join, and the site shows a login button instead. Signups always end when the first day begins, at midnight where the MUN is. From then on it is shown as Ongoing and only organisers can add people.
+Every MUN has a time when signups open and a time when they close. Outside that window nobody can join, and the site shows a login button instead. Signups always end when the organiser presses **Start the MUN**, or when the first day begins if that comes first. After that only organisers can add people.
+
+## Starting and ending
+
+Delegates cannot upload resolutions until the organiser presses **Start the MUN**. From then on it is shown as Ongoing. It stays until 11:59 pm on its last day, in its own country.
 
 ## The How it works page
 
@@ -58,7 +62,7 @@ Its pictures come from the demo MUN. After changing the design, run `python3 tes
 
 ## Deleting finished MUNs
 
-A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days are counted in UTC. Organisers can download a record first, under Details.
+A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days follow the clock of the MUN's country. Organisers can download a record first, under Details.
 
 Files must be PDF or Word (.docx), 5 MB at most. Each MUN can store 60 MB.
 

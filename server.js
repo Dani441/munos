@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
-import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, archive, Bad } from './lib/logic.js';
+import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
 import { askHost, seeInvite, takeInvite } from './lib/hosts.js';
 
@@ -21,6 +21,8 @@ app.use((q, r, n) => {
   n();
 });
 app.get('/healthz', (q, r) => r.send('ok'));
+// The link organisers send to schools. Plain, because some apps cut off everything after a #.
+app.get('/mun/:id', (q, r) => r.redirect('/#/mun/' + encodeURIComponent(q.params.id)));
 app.use(express.static(path.join(root, 'public'), { setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
 
 /* ---------- sessions ---------- */
@@ -170,7 +172,7 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
   put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
 }
 const tidy = async () => { try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
-await tidy(); setInterval(tidy, 30 * 6e4).unref();
+upgrade(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 if (!get('meta', 'demo') && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', at: Date.now() }); } // once, so there is something to look at
 await flush();
 const PORT = process.env.PORT || 3000;
