@@ -3,7 +3,7 @@ import { spawn } from 'child_process';
 import fs from 'fs'; import os from 'os'; import path from 'path'; import assert from 'assert/strict';
 const PORT = 4555, B = `http://localhost:${PORT}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'munos-'));
 let srv; const wait = ms => new Promise(r => setTimeout(r, ms));
-const start = async () => { srv = spawn('node', ['server.js'], { env: { ...process.env, PORT, DATA_DIR: dir }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 60; i++) { if (await fetch(B + '/healthz').then(r => r.ok, () => 0)) return; await wait(150); } throw Error('no start'); };
+const start = async () => { srv = spawn('node', ['server.js'], { env: { ...process.env, NO_DEMO: '1', PORT, DATA_DIR: dir }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 60; i++) { if (await fetch(B + '/healthz').then(r => r.ok, () => 0)) return; await wait(150); } throw Error('no start'); };
 const stop = () => new Promise(r => { srv.once('exit', r); srv.kill('SIGTERM'); });
 class U {
   async login(username, password, as) { const r = await fetch(B + '/api/login', { method: 'POST', headers: { 'x-munos': '1', 'content-type': 'application/json' }, body: JSON.stringify({ username, password, as }) }); this.ck = r.headers.get('set-cookie')?.split(';')[0]; this.st = r.status; return this; }

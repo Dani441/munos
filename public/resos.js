@@ -3,13 +3,22 @@ import { html, useState, D, list, one, me, isChair, com, name, person, act, toas
 import { DocView } from '/doc.js';
 import { NewVote } from '/session.js';
 
+// Amendments that still need a decision. Ones on finished resolutions do not.
+export const openAmends = rid => list('amends', a => a.status === 'pending' && (!rid || a.rid === rid) && one('resos', a.rid)?.status === 'approved');
+// Where a resolution is on its way to a vote.
+export function Steps({ r }) {
+  const ok = r.co.filter(x => x.ok).length, s = r.status, at = { draft: 0, changes: 0, submitted: 1, rejected: 1, withdrawn: 0, approved: 2, passed: 4, failed: 4 }[s], T = [s === 'changes' ? 'Changes needed' : ok >= com().cfg.minCo || at > 0 ? 'Ready' : `${ok} of ${com().cfg.minCo} allies`, s === 'rejected' ? 'Rejected' : 'With the chair', 'Approved', s === 'passed' ? 'Passed' : s === 'failed' ? 'Failed' : 'Vote'];
+  return html`<ol class="steps">${T.map((t, i) => html`<li class=${(i < at ? 'ok' : i === at ? 'now' : '') + (s === 'failed' && i === 3 || s === 'rejected' && i === 1 ? ' bad' : '')}>${t}</li>`)}</ol>`;
+}
+
 export function ResosPage({ id }) {
   const [add, setAdd] = useState(false), ch = isChair(), u = me(), c = com();
   if (id) return html`<${Reso} id=${id} key=${id} />`;
   const all = list('resos').sort((a, b) => b.updated - a.updated), mine = r => r.by === u.id || r.co.some(x => x.uid === u.id), G = ch ? [['To review', r => r.status === 'submitted'], ['Approved', r => r.status === 'approved'], ['Decided', r => ['passed', 'failed'].includes(r.status)], ['Not submitted yet', r => ['draft', 'changes'].includes(r.status)], ['Closed', () => true]] : [['Yours', mine], ['In this committee', () => true]], seen = new Set();
   return html`<div class="head"><h1>Resolutions</h1>${!ch && !u.observer && html`<${Btn} c="pri" on=${() => setAdd(true)}>Upload a resolution<//>`}</div>
+    ${c.cfg.due && html`<p class="mute">${c.cfg.due < Date.now() ? 'The deadline was' : 'Due by'} ${when(c.cfg.due)}.</p>`}
     ${!ch && !c.cfg.resos && html`<p class="callout">The chair is not accepting resolutions right now.</p>`}
-    ${G.map(([t, f]) => { const l = all.filter(r => !seen.has(r.id) && f(r)); l.forEach(r => seen.add(r.id)); return l.length > 0 && html`<section><h2>${t}</h2><div class="rlist">${l.map(r => { const n = ch ? list('amends', a => a.rid === r.id && a.status === 'pending').length : 0; return html`<a href=${'#/resolutions/' + r.id} key=${r.id}><${Flag} c=${person(r.by).country} w=${36} /><div><b>${r.code ? r.code + ': ' : ''}${r.title}</b><small>${name(r.by)}${r.co.length ? `, with ${plural(r.co.filter(x => x.ok).length, 'ally', 'allies')}` : ''}</small></div>${n > 0 && html`<span class="tag">${plural(n, 'amendment')}</span>`}<${Tag} s=${r.status} /></a>`; })}</div></section>`; })}
+    ${G.map(([t, f]) => { const l = all.filter(r => !seen.has(r.id) && f(r)); l.forEach(r => seen.add(r.id)); return l.length > 0 && html`<section><h2>${t}</h2><div class="rlist">${l.map(r => { const n = ch ? openAmends(r.id).length : 0; return html`<a href=${'#/resolutions/' + r.id} key=${r.id}><${Flag} c=${person(r.by).country} w=${36} /><div><b>${r.code ? r.code + ': ' : ''}${r.title}</b><small>${name(r.by)}${r.co.length ? `, with ${plural(r.co.filter(x => x.ok).length, 'ally', 'allies')}` : ''}</small></div>${n > 0 && html`<span class="tag">${plural(n, 'amendment')}</span>`}<${Tag} s=${r.status} /></a>`; })}</div></section>`; })}
     ${!all.length && html`<${Empty} t=${ch ? 'No resolutions yet. They appear here when delegates upload them.' : 'No resolutions yet.'} />`}${add && html`<${Form} close=${() => setAdd(false)} />`}`;
 }
 function Form({ r, close }) {
@@ -27,7 +36,7 @@ function Reso({ id }) {
   const s = r.status, mine = r.by === u.id, my = r.co.find(x => x.uid === u.id), A = (x, b, ok) => act('reso.act', { id, act: x, ...b }, ok), ams = list('amends', a => a.rid === id).sort((a, b) => a.at - b.at), ok = r.co.filter(x => x.ok).length, edit = mine && ['draft', 'changes'].includes(s), on = c.now.r === id, ask = k => { setT(''); setDlg(k); };
   const send = async e => { e.preventDefault(); if (await A(dlg, dlg === 'fwd-uids' ? { uids } : { text: t })) setDlg(null); };
   const T = { changes: ['Ask for changes', 'What should they change?', 'Send back'], reject: ['Reject this resolution', 'Reason (optional)', 'Reject'], comment: ['Add a comment', 'Comment', 'Add'], 'fwd-uids': ['Forward to delegations', '', 'Forward'] }[dlg];
-  return html`<a class="back" href="#/resolutions">All resolutions</a><div class="head"><div><h1>${r.code ? r.code + ': ' : ''}${r.title}</h1>${r.topic && html`<p class="mute">${r.topic}</p>`}</div><${Tag} s=${s} /></div>
+  return html`<a class="back" href="#/resolutions">All resolutions</a><div class="head"><div><h1>${r.code ? r.code + ': ' : ''}${r.title}</h1>${r.topic && html`<p class="mute">${r.topic}</p>`}</div><${Tag} s=${s} /></div>${(mine || my || ch) && !['withdrawn'].includes(s) && html`<${Steps} r=${r} />`}
     <div class="cols doc"><div><${DocView} f=${r.file} /></div><div>
       ${my?.ok === null && html`<section class="panel hot"><p><b>${name(r.by)}</b> wants your delegation as an allied country.</p><div class="row"><${Btn} c="pri" on=${() => act('reso.co', { id, ok: true })}>Agree<//><${Btn} on=${() => act('reso.co', { id, ok: false })}>Decline<//></div></section>`}
       ${mine && (edit || ['submitted', 'approved', 'withdrawn', 'rejected'].includes(s)) && html`<section class="panel">${edit && html`<p>${ok} of ${c.cfg.minCo} allied countries needed have agreed.</p><${Btn} c="pri" disabled=${ok < c.cfg.minCo} on=${() => act('reso.submit', { id }, 'Submitted to the chair')}>Submit to the chair<//><${Btn} on=${() => setDlg('edit')}>Edit<//>`}${['submitted', 'approved'].includes(s) && html`<${Btn} confirm on=${() => act('reso.withdraw', { id })}>Withdraw<//>`}${['draft', 'withdrawn', 'rejected'].includes(s) && html`<${Btn} c="no" confirm on=${async () => { if (await act('reso.delete', { id })) go('#/resolutions'); }}>Delete<//>`}</section>`}

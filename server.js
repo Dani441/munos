@@ -6,6 +6,7 @@ import express from 'express';
 import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, applyMun, joinMun, archive, Bad } from './lib/logic.js';
+import { makeDemo } from './lib/demo.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -166,6 +167,7 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
 }
 const tidy = async () => { try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
 await tidy(); setInterval(tidy, 30 * 6e4).unref();
+if (!get('meta', 'demo') && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', at: Date.now() }); } // once, so there is something to look at
 await flush();
 const PORT = process.env.PORT || 3000;
 const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`MUNOS is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));

@@ -30,6 +30,14 @@ The MUNs page warns you if the database is not connected.
 
 The site does not send emails. You see new requests when you log in, and organisers see your answer when they log in.
 
+## The demo MUN
+
+The first time the server starts it adds a made-up MUN called Demo MUN. Log in as `delegate`, `chair` or `organiser`, with the password the same as the username. Delete it from the MUNs page before you share the site widely, because anyone can use those logins. You can add it again from the same page. Set `NO_DEMO=1` to start without it.
+
+## Schedules
+
+Organisers type the schedule under MUN details. Start each day with `Day 1`, then one event per line with its time first, such as `09:00 Opening ceremony`. Everyone in the MUN sees what is on now and next.
+
 ## Deleting finished MUNs
 
 A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days are counted in UTC. Organisers can download a record first, under MUN details.
