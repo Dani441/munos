@@ -8,10 +8,10 @@ import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
-import { askHost, seeInvite, takeInvite, site, signal, search } from './lib/hosts.js';
+import { askHost, seeInvite, takeInvite, seeAsk, confirmAsk, seeApprove, answer, post, site, search } from './lib/hosts.js';
 import { ready } from './lib/draw.js';
 import { inside, open_, text, lost, robots, sitemap, toRoute } from './lib/seo.js';
-import { tell } from './lib/mail.js';
+import { mail, ticket, checkTicket } from './lib/mail.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -93,8 +93,16 @@ app.post('/api/password', auth, json, wrap(async (q, r) => {
 /* ---------- the public site ---------- */
 app.get('/api/public', (q, r) => r.json({ in: !!q.user, site: site(), muns: listed().map(pubMun) }));
 app.get('/api/mun/:id', (q, r) => { const m = munPage(q.params.id); m ? r.json(m) : r.status(404).json({ error: 'This MUN is not listed any more.' }); });
+const emails = () => post().then(() => mail().on && touch());
 const human = b => { if (b?.url2) throw new Bad('Something went wrong. Please try again.'); }; // a hidden box only bots fill in
-app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24); await askHost(q.body || {}, () => limit(q, 'request', 5, 24)); await flush(); touch(); r.json({ ok: true }); tell(signal); }));
+app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24);
+  await askHost(q.body || {}, () => { if (mail().on) { const bad = checkTicket(q.body.ticket); if (bad) throw new Bad(bad === 'fast' ? 'That was very quick. Wait a moment, then press Send request again.' : 'This page has been open for a long time. Press Send request again.'); } limit(q, 'request', 5, 24); }); await flush(); touch(); r.json({ ok: true, confirm: mail().on || undefined }); emails(); }));
+app.get('/api/request', (q, r) => r.set('Cache-Control', 'no-store').json(ticket()));
+// The buttons behind the links in emails. Looking changes nothing.
+for (const [p, see, act] of [['confirm', seeAsk, b => confirmAsk(b.token)], ['approve', seeApprove, b => answer(b.token, b.yes === true)]]) {
+  app.get(`/api/${p}/:t`, wrap((q, r) => { limit(q, 'link', 120, 1); r.set('Cache-Control', 'no-store').json(see(q.params.t)); }));
+  app.post('/api/' + p, json, wrap(async (q, r) => { limit(q, 'link', 120, 1); act(q.body || {}); await flush(); touch(); r.json({ ok: true }); emails(); }));
+}
 app.get('/api/invite/:t', wrap((q, r) => r.set('Cache-Control', 'no-store').json(seeInvite(q.params.t))));
 app.post('/api/invite', json, wrap(async (q, r) => { limit(q, 'invite', 60, 1); const id = await takeInvite(q.body || {}); enter(q, r, id); await flush(); touch(); r.json({ ok: true }); }));
 app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join', 120, 1); const cred = joinMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
@@ -136,7 +144,7 @@ app.post('/api/do', auth, json, wrap(async (q, r) => {
     if (!c && !flag) throw new Bad('Choose a committee first.');
   }
   let out; try { out = await fn(u, b, c, m); } finally { touch(flag ? null : c.id); }
-  await flush(); r.json({ ok: true, ...(out?.token ? { token: out.token, id: out.id, signal: out.signal } : out?.creds ? { creds: out.creds, skipped: out.skipped, id: out.id } : b.a.endsWith('.save') && out?.id ? { id: out.id } : {}) });
+  await flush(); if (out?.mailed) emails(); r.json({ ok: true, ...(out?.token || out?.mailed ? { token: out.token, mailed: out.mailed, id: out.id, signal: out.signal } : out?.creds ? { creds: out.creds, skipped: out.skipped, id: out.id } : b.a.endsWith('.save') && out?.id ? { id: out.id } : {}) });
 }));
 
 /* ---------- files ---------- */
@@ -198,7 +206,7 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
   const u = all('users', u => u.username === AU)[0] || { id: uid(), username: AU, name: 'Site owner', country: '', cid: null, observer: false };
   put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
 }
-const tidy = async () => { tell(signal); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
+const tidy = async () => { emails(); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
 upgrade(); giveCodes(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 const DEMO = 3; // raise this to replace the demo MUNs once on the next start
 if (get('meta', 'demo')?.v !== DEMO && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }

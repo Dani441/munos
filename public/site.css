@@ -27,7 +27,7 @@ h2.big{font-size:clamp(28px,3.3vw,42px)!important;font-weight:820!important;lett
 .mlist{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .mlist>article{display:grid;grid-template-columns:76px minmax(0,1fr) 216px;gap:10px 26px;align-items:center;padding:22px 24px}.mlist>article+article{border-top:1px solid var(--line)}
 .cal{display:grid;justify-items:center;border-radius:10px;background:var(--pale);color:var(--deep);font-weight:650;font-size:15px;padding:9px 0 8px}.cal b{font-size:34px;line-height:1;font-weight:850;letter-spacing:-.03em}
-.minfo{display:grid;gap:3px}.minfo h3{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:21px;font-weight:780;line-height:1.2;letter-spacing:-.01em}.minfo h3 a{color:inherit;text-decoration:none;overflow-wrap:anywhere}.minfo h3 a:hover{color:var(--blue)}
+.minfo{display:grid;gap:3px}.minfo :is(h2,h3){display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:21px;font-weight:780;line-height:1.2;letter-spacing:-.01em}.minfo :is(h2,h3) a{color:inherit;text-decoration:none;overflow-wrap:anywhere}.minfo :is(h2,h3) a:hover{color:var(--blue)}
 .mfree{display:grid;gap:7px;text-align:center}.mfree small{color:var(--mute);font-size:14px;line-height:1.35;text-wrap:balance}
 
 /* who it is for */
@@ -68,6 +68,7 @@ h2.big{font-size:clamp(28px,3.3vw,42px)!important;font-weight:820!important;lett
 @media print{.pnav,.pfoot{display:none!important}}
 .find{min-height:70vh;padding:34px 0 60px}
 @media(max-width:520px){nav.pnav>div>a.opt{display:none}}
+@media(max-width:430px){nav.pnav>div{gap:4px 12px;font-size:14px}.pnav .logo{font-size:19px}}@media(max-width:385px){nav.pnav>div>a[href='/help']{display:none}}
 html.wait #app{visibility:hidden}
 .lguides{padding-top:clamp(56px,7vw,96px);padding-bottom:clamp(56px,7vw,96px)}.lguides header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:22px}.lguides ul,.glist{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--line)}.lguides li,.glist li{padding:18px 0;border-bottom:1.5px solid var(--line);display:grid;gap:4px}.lguides li a,.glist li a{font-size:20px;font-weight:700;color:var(--ink);text-decoration:none;padding:4px 0}.lguides li a:hover,.glist li a:hover{color:var(--blue);text-decoration:underline;text-underline-offset:4px}.lguides li p,.glist li p{margin:0;color:var(--mute)}
 @media(min-width:800px){.lguides li{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center}}

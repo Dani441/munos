@@ -70,7 +70,7 @@ function App() {
   if (S.pub && INSIDE.includes(r[0])) return html`<${Login} want />`;
   const look = r[0] === 'find' || r[0] === 'muns' && me().id && !['owner', 'host'].includes(me().role); // the public list, for people who are logged in too
   if ((S.pub || look) && r[0] !== 'mun') document.title = full(meta(r)[0]);
-  if (S.pub || look || r[0] === 'invite' || r[0] === 'mun' && r[1]) return html`<${Site} r=${look ? ['find', r[0] === 'find' ? r[1] : ''] : r} Login=${Login} />`;
+  if (S.pub || look || ['invite', 'confirm', 'approve'].includes(r[0]) || r[0] === 'mun' && r[1]) return html`<${Site} r=${look ? ['find', r[0] === 'find' ? r[1] : ''] : r} Login=${Login} />`;
   if (!S.ready) return html`<p class="boot">Opening MUNdesk…</p>`;
   const u = me(), ch = isChair(), adm = isAdm(), own = isOwner(), m = D.mun, c = com(), b = badges(), n = Object.values(b).reduce((a, x) => a + x, 0); document.title = (n ? `(${n}) ` : '') + 'MUNdesk' + (c ? ' ' + c.abbr : '');
   if (r[0] === 'screen') { if (adm && r[1] && S.cid !== r[1] && one('coms', r[1])) { setTimeout(() => switchCom(r[1])); return null; } if (c) return html`<${Screen} />`; }
@@ -96,4 +96,6 @@ async function boot() {
 setInterval(() => { if (!S.pub && S.ready) api('ping').catch(() => {}); }, 4 * 60e3); // keeps a free host awake
 const root = document.getElementById('app'); if (!given || location.hash.length > 1) root.textContent = '';
 if (given) { S.site = given.site; S.pub = given; given = null; render(html`<${App} />`, root); } else { render(html`<${App} />`, root); boot(); }
-document.documentElement.classList.remove('wait');
+// What the server drew is visible at once. Only what is still below the screen waits to rise into place.
+for (const e of document.querySelectorAll('.rise')) if (e.getBoundingClientRect().top < innerHeight) e.setAttribute('data-in', '');
+document.documentElement.classList.add('drawn'); document.documentElement.classList.remove('wait');

@@ -63,17 +63,6 @@ How it works: public pages have their own addresses (`public/paths.js`, with the
 
 If you buy a domain, set `PUBLIC_URL` (for example `https://mundesk.com`), so search engines see one address.
 
-## Email when a school asks for an account
-
-Free hosts block normal email, so this uses [Resend](https://resend.com). Set two things on the host:
-
-| Name | Value |
-| --- | --- |
-| `NOTIFY_EMAIL` | Where the alerts go |
-| `RESEND_API_KEY` | A key from Resend, with permission to send only |
-
-Without your own domain, Resend only delivers to the address the Resend account was made with, so `NOTIFY_EMAIL` has to be that address. With a domain, also set `MAIL_FROM`. **Schools** has a button that sends a test. A request is never lost if an email fails: it stays under Schools, and the email is tried again.
-
 ## The demo MUNs
 
 Two made-up MUNs are added the first time the server starts. Type these codes at **Log in**.

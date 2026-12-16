@@ -3,7 +3,7 @@ import { html, me, Rise, useState, useEffect, useRef, S, draw, api, toast, plura
 import { Codes } from '/codes.js';
 import { TeamForm } from '/team.js';
 import { Legal } from '/legal.js';
-import { Ask, Invite, Trap } from '/schools.js';
+import { Ask, Invite, Confirm, Approve, Trap } from '/schools.js';
 import { Schedule } from '/schedule.js';
 import { HelpPage } from '/help.js';
 import { meta, full } from '/paths.js';
@@ -20,7 +20,7 @@ export const Foot = () => html`<footer class="pfoot"><div><a class="logo" href="
 export function Site({ r, Login }) {
   const [p, id] = r; let x = null;
   if (p === 'login') return html`<${Login} to=${id} />`;
-  if (p === 'mun' && id) x = html`<${MunPage} id=${id} key=${id} />`; else if (p === 'apply' || p === 'invite' && id) x = html`<${Top} /><main class="wrap page apply">${p === 'apply' ? html`<${Ask} country=${guess()} />` : html`<${Invite} token=${id} key=${id} />`}</main>`; else if (p === 'privacy' || p === 'terms') x = html`<${Top} /><main class="wrap page"><${Legal} k=${p} /></main>`; else if (p === 'find') x = html`<${Find} c=${id} key=${id} />`; else if (p === 'help') x = html`<${Top} /><main class="wrap page"><${HelpPage} who=${id} /></main>`;
+  if (p === 'mun' && id) x = html`<${MunPage} id=${id} key=${id} />`; else if (p === 'apply' || ['invite', 'confirm', 'approve'].includes(p) && id) x = html`<${Top} /><main class="wrap page apply">${p === 'apply' ? html`<${Ask} country=${guess()} />` : p === 'confirm' ? html`<${Confirm} token=${id} key=${id} />` : p === 'approve' ? html`<${Approve} token=${id} key=${id} />` : html`<${Invite} token=${id} key=${id} />`}</main>`; else if (p === 'privacy' || p === 'terms') x = html`<${Top} /><main class="wrap page"><${Legal} k=${p} /></main>`; else if (p === 'find') x = html`<${Find} c=${id} key=${id} />`; else if (p === 'help') x = html`<${Top} /><main class="wrap page"><${HelpPage} who=${id} /></main>`;
   return html`${x || html`<${Landing} to=${p} />`}<${Foot} /><${Toasts} />${S.creds && html`<${Codes} r=${S.creds} close=${S.creds.go} />`}`;
 }
 
@@ -52,14 +52,14 @@ function Find({ c }) {
 // What a visitor can do with a MUN right now.
 const standing = m => { const left = m.seats - m.taken, on = m.on; return { on, left, go: m.signup === 'open' && left > 0, tag: on ? 'Ongoing' : m.today ? 'Starts today' : m.signup === 'soon' ? 'Opens soon' : m.signup === 'closed' ? 'Signups closed' : left ? '' : 'Full', text: m.signup === 'soon' ? `Signups open ${when(m.opens)}` : m.signup === 'open' && left ? `${plural(left, 'place')} left${m.closes ? `. Closes ${when(m.closes)}` : ''}` : m.signup === 'open' ? 'Every place is taken' : on ? '' : 'Signups have closed' }; };
 const LoginLink = ({ c = '' }) => html`<a class=${'btn ' + c} href="/#/login">Taking part? Log in</a>`;
-function Row({ m, all, i }) {
+function Row({ m, all, i, h: H }) {
   const d = new Date(m.start + 'T12:00'), s = standing(m), h = '/mun/' + m.id;
-  return html`<${Rise} as="article" i=${i}><span class="cal"><b>${d.getDate()}</b>${d.toLocaleDateString('en-GB', { month: 'short' })}</span><div class="minfo"><h3><a href=${h}>${m.name}</a>${s.tag && html`<span class=${'tag ' + (s.on ? 'passed' : '')}>${s.tag}</span>`}${m.who === 'schools' && ['open', 'soon'].includes(m.signup) && html`<span class="tag">School teams only</span>`}</h3><span>${m.school}, ${m.city}${all ? ', ' + CNAME[m.country] : ''}</span><span class="mute">${fmtDates(m.start, m.end)}${m.fee ? `. ${m.fee}` : ''}</span></div><div class="mfree">${s.go ? html`<a class="btn pri" href=${h}>Sign up</a>` : m.signup === 'soon' || S.ready ? html`<a class="btn" href=${h}>View</a>` : html`<${LoginLink} />`}${s.text && html`<small>${s.text}</small>`}</div><//>`;
+  return html`<${Rise} as="article" i=${i}><span class="cal"><b>${d.getDate()}</b>${d.toLocaleDateString('en-GB', { month: 'short' })}</span><div class="minfo"><${H}><a href=${h}>${m.name}</a>${s.tag && html`<span class=${'tag ' + (s.on ? 'passed' : '')}>${s.tag}</span>`}${m.who === 'schools' && ['open', 'soon'].includes(m.signup) && html`<span class="tag">School teams only</span>`}<//><span>${m.school}, ${m.city}${all ? ', ' + CNAME[m.country] : ''}</span><span class="mute">${fmtDates(m.start, m.end)}${m.fee ? `. ${m.fee}` : ''}</span></div><div class="mfree">${s.go ? html`<a class="btn pri" href=${h}>Sign up</a>` : m.signup === 'soon' || S.ready ? html`<a class="btn" href=${h}>View</a>` : html`<${LoginLink} />`}${s.text && html`<small>${s.text}</small>`}</div><//>`;
 }
 function Listing({ all, at, h = 'h2' }) {
   const rank = m => ({ open: 0, soon: 1, closed: 2 })[m.signup], ms = [...all].sort((a, b) => rank(a) - rank(b) || a.start.localeCompare(b.start)), [c, setC] = useState(() => at || guess()), [q, setQ] = useState(''), [solo, setSolo] = useState(false), pick = v => { setC(v); try { localStorage.setItem('munos-country', v); } catch {} }, here = ms.filter(m => !c || m.country === c), teams = here.some(m => m.who === 'schools'), alone = solo && teams, show = here.filter(m => !(alone && m.who === 'schools')).filter(m => [m.name, m.school, m.city, ...m.coms].join(' ').toLowerCase().includes(q.toLowerCase())), away = ms.length - here.length;
   return html`<section class="wrap lmuns"><header><${h} class="big">${c ? `MUNs in ${CNAME[c]}` : 'MUNs everywhere'}<//><div class="inline"><${Field} l="Your country"><select value=${c} onChange=${e => pick(e.target.value)}><option value="">All countries</option>${HOSTS.map(([k, n]) => html`<option value=${k}>${n}${ms.some(m => m.country === k) ? ` (${ms.filter(m => m.country === k).length})` : ''}</option>`)}</select><//>${here.length > 3 && html`<${Field} l="Find"><input type="search" placeholder="Name, school, city" value=${q} onInput=${e => setQ(e.target.value)} /><//>`}</div>${teams && html`<label class="check"><input type="checkbox" checked=${solo} onChange=${e => setSolo(e.target.checked)} />I’m coming without a school</label>`}</header>
-    ${show.length > 0 && html`<div class="mlist">${show.map((m, i) => html`<${Row} m=${m} i=${i} all=${!c} key=${m.id} />`)}</div>`}
+    ${show.length > 0 && html`<div class="mlist">${show.map((m, i) => html`<${Row} m=${m} i=${i} all=${!c} h=${h === 'h1' ? 'h2' : 'h3'} key=${m.id} />`)}</div>`}
     ${!show.length && html`<${Empty} t=${q ? 'No MUN matches your search.' : alone ? 'Every MUN here takes school teams only. Ask your school to sign up a team.' : c ? `No MUNs are listed in ${CNAME[c]} right now.` : 'No MUNs are listed right now.'}><div class="row">${!q && away > 0 && html`<button class="btn" onClick=${() => pick('')}>Show all ${ms.length} in other countries</button>`}<a class="btn pri" href="/host">Host the first one</a></div><//>`}</section>`;
 }
 

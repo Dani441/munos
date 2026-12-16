@@ -36,6 +36,6 @@ export const FAQ = [['How do I log in?', 'With your code. Delegates get theirs f
 export function HelpPage({ who }) {
   const k = G[who] ? who : 'chair', [t, steps] = G[k];
   return html`<div class="guide"><div class="ghead"><h1>How it works</h1><button type="button" class="btn" onClick=${() => go(S.back || '/')}><${Icon} n="x" s=${18} />Close</button></div><${Seg} label="Guide" v=${k} on=${x => go('/help/' + x)} opts=${Object.entries(G).map(([a, b]) => [a, b[0]])} />
-    <ol aria-label=${t}>${steps.map(([img, h, p], i) => html`<${Rise} as="li" key=${img}><div><b>${i + 1}</b><h2>${h}</h2><p>${p}</p></div><img src=${`/help/${img}.webp`} alt=${'Screenshot: ' + h} width="1100" height="690" loading=${i > 1 ? 'lazy' : 'eager'} /><//>`)}</ol>
+    <ol aria-label=${t}>${steps.map(([img, h, p], i) => html`<${Rise} as="li" key=${img}><div><b>${i + 1}</b><h2>${h}</h2><p>${p}</p></div><img src=${`/help/${img}.webp`} alt=${'Screenshot: ' + h} width="1100" height="690" loading=${i > 1 ? 'lazy' : 'eager'} fetchpriority=${i ? 'auto' : 'high'} /><//>`)}</ol>
     <section class="faq"><h2>Questions</h2>${FAQ.map(([q, a, l]) => html`<details><summary>${q}</summary><p>${a}${l && html` <a href=${l[1]}>${l[0]}</a>.`}</p></details>`)}</section></div>`;
 }

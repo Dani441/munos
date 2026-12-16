@@ -39,16 +39,16 @@ details[open]>:not(summary){animation:fade .28s}.more>summary::marker,details>su
 
 /* public pages */
 .pnav{transition:box-shadow .2s}
-.rise{opacity:0;transform:translateY(22px);transition:opacity .6s var(--ease),transform .6s var(--ease);transition-delay:calc(var(--i)*70ms)}.rise[data-in]{opacity:1;transform:none}
+.drawn .rise{opacity:0;transform:translateY(22px)}.rise{transition:opacity .6s var(--ease),transform .6s var(--ease);transition-delay:calc(var(--i)*70ms)}.drawn .rise[data-in]{opacity:1;transform:none}
 .lfloor h1 span{display:inline-block;animation:up .7s var(--ease) backwards}.lfloor h1 span+span{animation-delay:.1s}.lfloor>p{animation:up .6s var(--ease) .25s backwards}.lfloor>.row{animation:up .6s var(--ease) .38s backwards}
 .lhero>img{transform:translateY(calc(var(--sy,0px)*.22));will-change:transform}.lfloor{transform:translateY(calc(var(--sy,0px)*.08))}
 .mlist>article{transition:opacity .6s var(--ease),transform .6s var(--ease),background-color .18s}.mlist>article:hover{background:#f8fbff}
 .cal{transition:background-color .2s,color .2s}.mlist>article:hover .cal{background:var(--blue);color:#fff}
 .lrole li{animation:up .42s var(--ease) calc(var(--i)*70ms) backwards}.lshot img{animation:shot .6s var(--ease) backwards}@keyframes shot{from{opacity:0;transform:translateY(46px)}}
-.lhost .rise:is(ol){opacity:1;transform:none}
-.lhost li>i{transform:scale(0);transition:transform .4s var(--ease) calc(var(--i)*.22s)}.lhost li b,.lhost li{transition:opacity .5s calc(var(--i)*.22s + .1s)}.lhost li::before{transform:scaleX(0);transform-origin:left;transition:transform .34s linear calc(var(--i)*.22s + .12s)}
-.lhost ol[data-in] li>i,.lhost ol[data-in] li::before{transform:none}.lhost ol:not([data-in]) li{opacity:0}
-@media(max-width:560px){.lhost li::before{transform:scaleY(0);transform-origin:top}}
+.drawn .lhost .rise:is(ol){opacity:1;transform:none}
+.drawn .lhost li>i{transform:scale(0)}.lhost li>i{transition:transform .4s var(--ease) calc(var(--i)*.22s)}.lhost li b,.lhost li{transition:opacity .5s calc(var(--i)*.22s + .1s)}.drawn .lhost li::before{transform:scaleX(0)}.lhost li::before{transform-origin:left;transition:transform .34s linear calc(var(--i)*.22s + .12s)}
+.drawn .lhost ol[data-in] li>i,.drawn .lhost ol[data-in] li::before{transform:none}.drawn .lhost ol:not([data-in]) li{opacity:0}
+@media(max-width:560px){.drawn .lhost li::before{transform:scaleY(0);transform-origin:top}}
 .munhead .wrap>*{animation:up .5s var(--ease) backwards}.munhead .wrap>:nth-child(2){animation-delay:.05s}.munhead .wrap>:nth-child(n+3){animation-delay:.1s}
 .page>*{animation:up .42s var(--ease) backwards}.page>.guide{animation:none}
 .loginpage main>*{animation:up .45s var(--ease) backwards}.loginpage main>:nth-child(n+3){animation-delay:.07s}.lside>.logo{animation:pop .7s var(--ease) .35s backwards}.lside>img{animation:none}

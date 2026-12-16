@@ -1,13 +1,11 @@
-// Checks every public page the way a search engine gets it, with the site hidden and with it open, and the email alerts. Run: npm test
+// Checks every public page the way a search engine gets it, with the site hidden and with it open. Run: npm test
 import { spawn } from 'child_process';
-import http from 'http';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import assert from 'assert/strict';
-const PORT = 4391, B = `http://localhost:${PORT}`, O = 'https://mun.example', got = []; let answer = 200;
-const box = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => { if (answer === 200) got.push({ key: q.headers.authorization, once: q.headers['idempotency-key'], ...JSON.parse(b) }); r.writeHead(answer, { 'content-type': 'application/json' }).end(answer === 200 ? '{"id":"1"}' : '{"message":"Key is not valid"}'); }); }).listen(4392);
-const srv = spawn('node', ['server.js'], { env: { ...process.env, DATABASE_URL: '', PORT, PUBLIC_URL: O + '/', NO_DNS: '1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'seo')), RESEND_API_KEY: 'k', NOTIFY_EMAIL: 'owner@site.qa', RESEND_URL: 'http://localhost:4392' }, stdio: ['ignore', 'inherit', 'ignore'] });
+const PORT = 4391, B = `http://localhost:${PORT}`, O = 'https://mun.example';
+const srv = spawn('node', ['server.js'], { env: { ...process.env, DATABASE_URL: '', PORT, PUBLIC_URL: O + '/', NO_DNS: '1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'seo')) }, stdio: ['ignore', 'inherit', 'ignore'] });
 const sleep = ms => new Promise(r => setTimeout(r, ms)), get = (p, o = {}) => fetch(B + p, { redirect: 'manual', ...o }).then(async r => ({ st: r.status, to: r.headers.get('location'), x: r.headers.get('x-robots-tag'), t: await r.text() }));
 const post = (p, b, ck) => fetch(B + '/api/' + p, { method: 'POST', headers: { 'x-munos': '1', 'content-type': 'application/json', cookie: ck || '' }, body: JSON.stringify(b) }).then(async r => ({ st: r.status, ck: r.headers.get('set-cookie')?.split(';')[0], ...await r.json() }));
 const un = t => t.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), one = (h, re) => un(re.exec(h)?.[1] || ''), words = h => un(h.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')).split(/\s+/).filter(Boolean).length;
@@ -42,11 +40,4 @@ try {
   const sm = (await get('/sitemap.xml')).t, locs = [...sm.matchAll(/<loc>([^<]*)/g)].map(x => x[1].replace(O, '')); for (const p of [...PAGES, '/mun/' + id, '/muns/qatar']) assert.ok(locs.includes(p), p); assert.ok(!sm.includes(demo)); assert.equal(new Set(locs).size, locs.length); for (const p of locs) assert.equal((await get(p)).x, null, p); assert.match((await get('/robots.txt')).t, /Sitemap: https:\/\/mun\.example\/sitemap\.xml/);
   await go('site.google', { on: false }); assert.equal((await get('/')).x, 'noindex'); assert.equal((await get('/sitemap.xml')).st, 404);
   console.log('Public pages, sitemap and the Google switch: all passed.');
-
-  // an email for every new request, also when the mail service was down at first
-  const ask = (n, more) => post('request', { person: 'Sara\nBcc: x', title: 'Teacher', school: 'School ' + n, country: 'qa', email: `t@s${n}.qa`, website: `s${n}.qa`, about: 'Hello', ...more }), until = async n => { for (let i = 0; i < 40 && got.length < n; i++) await sleep(50); };
-  assert.equal((await ask(1)).st, 200); await until(1); assert.equal(got.length, 1); assert.deepEqual([got[0].key, got[0].to, got[0].subject, got[0].reply_to], ['Bearer k', ['owner@site.qa'], 'New organiser request: School 1', 't@s1.qa']); assert.match(got[0].text, /School 1[\s\S]*t@s1\.qa[\s\S]*matches the school[\s\S]*Hello[\s\S]*https:\/\/mun\.example\/#\/schools/); assert.ok(got[0].once);
-  await ask(1); await sleep(200); assert.equal(got.length, 1); assert.match((await post('request', { person: 'x' })).error, /./); await sleep(100); assert.equal(got.length, 1);
-  answer = 401; assert.equal((await ask(2)).st, 200); await sleep(300); assert.equal(got.length, 1); assert.match((await go('mail.test')).error, /Key is not valid/); answer = 200; await ask(3); await until(2); assert.equal(got.length, 2); assert.equal(got[1].subject, '2 new organiser requests'); assert.match(got[1].text, /School 2[\s\S]*School 3/); assert.equal((await go('mail.test')).st, 200); assert.equal(got.length, 3);
-  console.log('Email alerts: all passed.');
-} finally { srv.kill(); box.close(); }
+} finally { srv.kill(); }
