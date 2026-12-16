@@ -53,6 +53,27 @@ The site itself does not send emails.
 
 Both pages are linked at the bottom of the site. Under **MUNs** the owner types the name and contact email they show. The text is in `public/legal.js`. It is a plain description of what the site does, not legal advice, so have someone check it before a school pays you.
 
+## Google and other search engines
+
+The site starts hidden: every page says `noindex` and there is no sitemap. To open it, log in as the owner, go to **MUNs**, open **Google: the site is hidden** and press **Show the site on Google**. It refuses while the password is still the default one. The same panel takes a verification code from Google Search Console. Afterwards, submit `/sitemap.xml` there.
+
+Demo MUNs, missing pages and everything behind the login are never listed, also when the site is open.
+
+How it works: public pages have their own addresses (`public/paths.js`, with their titles and descriptions). `lib/draw.js` draws them on the server with the same components the browser uses, and `lib/seo.js` adds previews, structured data, `robots.txt` and the sitemap. The guides are in `lib/guides.js`. Change the `day` of a guide when you change its text.
+
+If you buy a domain, set `PUBLIC_URL` (for example `https://mundesk.com`), so search engines see one address.
+
+## Email when a school asks for an account
+
+Free hosts block normal email, so this uses [Resend](https://resend.com). Set two things on the host:
+
+| Name | Value |
+| --- | --- |
+| `NOTIFY_EMAIL` | Where the alerts go |
+| `RESEND_API_KEY` | A key from Resend, with permission to send only |
+
+Without your own domain, Resend only delivers to the address the Resend account was made with, so `NOTIFY_EMAIL` has to be that address. With a domain, also set `MAIL_FROM`. **Schools** has a button that sends a test. A request is never lost if an email fails: it stays under Schools, and the email is tried again.
+
 ## The demo MUNs
 
 Two made-up MUNs are added the first time the server starts. Type these codes at **Log in**.

@@ -8,7 +8,10 @@ import mammoth from 'mammoth';
 import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
-import { askHost, seeInvite, takeInvite, site } from './lib/hosts.js';
+import { askHost, seeInvite, takeInvite, site, signal, search } from './lib/hosts.js';
+import { ready } from './lib/draw.js';
+import { inside, open_, text, lost, robots, sitemap, toRoute } from './lib/seo.js';
+import { tell } from './lib/mail.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -26,16 +29,21 @@ if (MOVED) {
 }
 app.use((q, r, n) => {
   r.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
+  if (!search().on || q.path.startsWith('/api')) r.set('X-Robots-Tag', 'noindex'); // also covers pictures and files
   // Only this site's own pages may change anything.
   if (q.method !== 'GET' && q.method !== 'HEAD') { const o = q.get('origin'); if (o) { let h; try { h = new URL(o).host; } catch {} if (h !== q.get('host')) return r.status(403).json({ error: 'Wrong origin.' }); } if (!q.get('x-munos')) return r.status(403).json({ error: 'Missing header.' }); }
   n();
 });
 app.get('/healthz', (q, r) => r.send('ok'));
-// The link organisers send to schools. Plain, because some apps cut off everything after a #.
-app.get('/mun/:id', (q, r) => r.redirect('/#/mun/' + encodeURIComponent(q.params.id)));
-const home = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8'); // link previews need the full address of their picture
-app.get(['/', '/index.html'], (q, r) => r.set('Cache-Control', 'no-cache').type('html').send(home.replaceAll('%ORIGIN%', /^[\w.:-]+$/.test(q.get('host') || '') ? `${q.protocol}://${q.get('host')}` : '')));
-app.use(express.static(path.join(root, 'public'), { setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
+app.get('/robots.txt', (q, r) => r.type('text/plain').send(robots(q)));
+app.get('/sitemap.xml', (q, r) => search().on ? r.type('application/xml').send(sitemap(q)) : r.status(404).type('text/plain').send('The site is not open to search engines yet.'));
+// Pages. Each has one address: no trailing slash, no /index.html.
+app.get(/^\/(?!api(\/|$))(?:[^.]*|index\.html)$/, (q, r) => {
+  const p = q.path.replace(/^\/+/, '/').replace(/\/+$/, '').replace(/^\/index\.html$/, '') || '/', to = toRoute(p); if (p !== q.path) return r.redirect(301, p + q.url.slice(q.path.length));
+  const t = token(q), s = t && get('sess', sha(t)), in_ = s && s.at > Date.now() - SESS && get('users', s.uid), x = to ? in_ ? inside(q) : open_(q, to) : text(q, p) || lost(q);
+  if (!x.index) r.set('X-Robots-Tag', 'noindex'); r.status(x.status).set({ 'Cache-Control': 'private, no-cache', Vary: 'Cookie' }).type('html').send(x.html);
+});
+app.use(express.static(path.join(root, 'public'), { index: false, redirect: false, setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
 
 /* ---------- sessions ---------- */
 const ip = q => q.get('cf-connecting-ip') || q.ip; // Render sits behind Cloudflare
@@ -86,7 +94,7 @@ app.post('/api/password', auth, json, wrap(async (q, r) => {
 app.get('/api/public', (q, r) => r.json({ in: !!q.user, site: site(), muns: listed().map(pubMun) }));
 app.get('/api/mun/:id', (q, r) => { const m = munPage(q.params.id); m ? r.json(m) : r.status(404).json({ error: 'This MUN is not listed any more.' }); });
 const human = b => { if (b?.url2) throw new Bad('Something went wrong. Please try again.'); }; // a hidden box only bots fill in
-app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24); await askHost(q.body || {}, () => limit(q, 'request', 5, 24)); await flush(); touch(); r.json({ ok: true }); }));
+app.post('/api/request', json, wrap(async (q, r) => { human(q.body); limit(q, 'ask', 60, 24); await askHost(q.body || {}, () => limit(q, 'request', 5, 24)); await flush(); touch(); r.json({ ok: true }); tell(signal); }));
 app.get('/api/invite/:t', wrap((q, r) => r.set('Cache-Control', 'no-store').json(seeInvite(q.params.t))));
 app.post('/api/invite', json, wrap(async (q, r) => { limit(q, 'invite', 60, 1); const id = await takeInvite(q.body || {}); enter(q, r, id); await flush(); touch(); r.json({ ok: true }); }));
 app.post('/api/join', json, wrap(async (q, r) => { human(q.body); limit(q, 'join', 120, 1); const cred = joinMun(q.body || {}); enter(q, r, cred.id); await flush(); touch(); r.json({ cred }); }));
@@ -184,13 +192,13 @@ app.use('/api', (q, r) => r.status(404).json({ error: 'Not found.' }));
 app.use((e, q, r, n) => r.status(e.status || 500).json({ error: e.status === 413 ? 'That is too large.' : 'That request could not be read.' }));
 
 /* ---------- start ---------- */
-await open();
+await open(); await ready();
 const AU = (process.env.ADMIN_USER || 'admin123').toLowerCase(), AP = process.env.ADMIN_PASS || 'admin123';
 if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN === '1') {
   const u = all('users', u => u.username === AU)[0] || { id: uid(), username: AU, name: 'Site owner', country: '', cid: null, observer: false };
   put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
 }
-const tidy = async () => { try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
+const tidy = async () => { tell(signal); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
 upgrade(); giveCodes(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 const DEMO = 3; // raise this to replace the demo MUNs once on the next start
 if (get('meta', 'demo')?.v !== DEMO && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }

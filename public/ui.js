@@ -164,5 +164,5 @@ export function Rise({ as = 'div', i = 0, c = '', children, ...rest }) {
   const r = useRef(); useEffect(() => { const e = r.current; if (!seen) { e.setAttribute('data-in', ''); return; } seen.observe(e); return () => seen.unobserve(e); }, []);
   return html`<${as} ref=${r} class=${'rise ' + c} style=${`--i:${i}`} ...${rest}>${children}<//>`;
 }
-export const go = h => { location.hash = h; };
+export const go = h => S.nav(h); // app.js decides how to get there
 export { CNAME, COUNTRIES, MOTIONS, RESO_STATUS };
