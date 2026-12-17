@@ -46,7 +46,7 @@ app.get(/^\/(?!api(\/|$))(?:[^.]*|index\.html)$/, (q, r) => {
   const t = token(q), s = t && get('sess', sha(t)), in_ = s && s.at > Date.now() - SESS && get('users', s.uid), x = to && in_ ? inside(q) : drawn(p + '\n' + origin(q), () => to ? open_(q, to) : text(q, p) || lost(q));
   if (!x.index) r.set('X-Robots-Tag', 'noindex'); r.status(x.status).set({ 'Cache-Control': 'private, no-cache', Vary: 'Cookie' }).type('html').send(x.html);
 });
-app.use(express.static(path.join(root, 'public'), { index: false, redirect: false, setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
+app.use(express.static(path.join(root, 'public'), { index: false, redirect: false, setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor|media/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
 
 /* ---------- sessions ---------- */
 const ip = q => q.get('cf-connecting-ip') || q.ip; // Render sits behind Cloudflare

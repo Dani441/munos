@@ -7,6 +7,7 @@ import { Ask, Invite, Confirm, Approve, Trap } from '/schools.js';
 import { Schedule } from '/schedule.js';
 import { HelpPage } from '/help.js';
 import { meta, full } from '/paths.js';
+import { AwardShow } from '/points.js';
 
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
 // A first guess from the device's clock. The visitor can change it and the choice is remembered.
@@ -27,21 +28,37 @@ export function Site({ r, Login }) {
 /* ---------- landing ---------- */
 const WHO = {
   delegate: ['Delegates', 'd-proj', 'A delegate’s screen while the committee votes on an amendment', [['Log in with one code', 'No email or password. Your MUN director sends you a code.'], ['Hand in your resolution', 'Upload a PDF or Word file and ask your allies to agree.'], ['Vote from your seat', 'Follow the debate on your own screen and vote when the chair opens it.']]],
-  chair: ['Chairs', 'c-review', 'A chair reading a resolution before approving it', [['Read, then approve', 'Resolutions open one at a time. Approve them or send them back.'], ['Run the debate from one page', 'Amendments, voting and the projector sit next to the resolution.'], ['Give points as you go', 'Tap a country, tap the points. The winners are ready at the end.']]],
-  organiser: ['Organisers', 'o-matrix', 'An organiser giving countries to schools', [['Schools sign up as a team', 'Send one link. MUN directors add their own students.'], ['Hand out countries', 'One table shows every country and committee.'], ['Present the winners', 'Show the runners-up, then the winner, at the closing ceremony.']]]
+  chair: ['Chairs', 'c-review', 'A chair reading a resolution before approving it', [['Read, then approve', 'Resolutions open one at a time. Approve them or send them back.'], ['Run the debate from one page', 'Amendments, voting and the projector sit next to the resolution.'], ['Give points, then pick the winners', 'Tap a country, tap the points. At the end, choose the winner and runners-up.']]],
+  organiser: ['Organisers', 'o-matrix', 'An organiser giving countries to schools', [['Choose who can sign up', 'School teams, students on their own, or both. Send one link.'], ['Hand out countries', 'One table shows every country and committee.'], ['Run the closing ceremony', 'Step through every committee’s winners on the big screen.']]]
 };
 const GUIDES = [['/guides/how-to-host-a-mun', 'How to host a MUN', 'A plan from the first idea to the closing ceremony.'], ['/guides/how-to-write-a-mun-resolution', 'How to write a resolution', 'The parts, the phrases, and a full example.'], ['/guides/how-to-chair-a-mun-committee', 'How to chair a committee', 'What to say, when to say it, and how to stay fair.']];
 const HOW = [['Ask for an account', 'Use your school email address.'], ['Open your invite', 'It arrives by email once your school is checked.'], ['Set up your MUN', 'Add dates, committees and countries.'], ['Send schools the link', 'MUN directors add their own students.']];
 function Landing({ to }) {
-  const list = useRef(), [w, setW] = useState('delegate'), show = () => list.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  const list = useRef(), film = useRef(), [w, setW] = useState('delegate'), smooth = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', show = () => list.current?.scrollIntoView({ behavior: smooth() });
   useEffect(() => { if (to === 'muns') list.current?.scrollIntoView(); }, [to]);
   useEffect(() => { let f = 0; const h = () => { f ||= requestAnimationFrame(() => { f = 0; if (scrollY < innerHeight) document.documentElement.style.setProperty('--sy', scrollY + 'px'); }); }; addEventListener('scroll', h, { passive: true }); h(); return () => { removeEventListener('scroll', h); cancelAnimationFrame(f); }; }, []);
-  return html`<${Top} /><header class="lhero"><${Hall} /><div class="lfloor"><h1><span>Model UN without</span> <span>the paperwork</span></h1><p>Free software for school MUN conferences. Signups, resolutions, notes and voting, all in one place.</p><div class="row"><a class="btn pri" href="/muns" onClick=${e => { e.preventDefault(); show(); }}>Find a MUN</a><a class="btn" href="/host">Host a MUN</a></div></div></header>
+  return html`<${Top} /><header class="lhero"><${Hall} /><div class="lfloor"><h1><span>Model UN without</span> <span>the paperwork</span></h1><p>Free software for school MUN conferences. Signups, resolutions, notes, voting and the awards, all in one place.</p><div class="row"><a class="btn pri" href="/muns" onClick=${e => { e.preventDefault(); show(); }}>Find a MUN</a><a class="btn" href="/host">Host a MUN</a></div><button type="button" class="lwatch" onClick=${() => film.current?.scrollIntoView({ behavior: smooth(), block: 'center' })}><${Icon} n="play" s=${16} />Watch it in 30 seconds</button></div></header>
     <div ref=${list} class="lband"><${Listing} all=${S.pub.muns || []} /></div>
+    <section class="wrap lfilm" ref=${film}><${Rise} as="header"><h2 class="big">See it in 30 seconds</h2><p>A whole MUN with MUNdesk, from the first signup to the winners.</p><//><${Film} /></section>
     <section class="wrap lwho"><${Rise} as="header"><h2 class="big">One site for everyone in the room</h2><${Seg} label="Who it is for" v=${w} on=${setW} opts=${Object.entries(WHO).map(([k, x]) => [k, x[0]])} /><//>
       <${Rise} c="lrole"><div><ul key=${w}>${WHO[w][3].map(([t, d], i) => html`<li key=${t} style=${`--i:${i}`}><b>${t}</b>${d}</li>`)}</ul><a class="btn" href=${'/help/' + w}>See it step by step</a></div><figure class="lshot"><img key=${w} src=${`/help/${WHO[w][1]}.webp`} alt=${WHO[w][2]} width="1100" height="690" loading="lazy" /></figure><//></section>
+    <${Awards} />
     <section class="wrap lguides"><header><h2 class="big">Running a MUN for the first time?</h2><a class="btn" href="/guides">All guides</a></header><ul>${GUIDES.map(([h, t, d]) => html`<li key=${h}><a href=${h}>${t}</a><p>${d}</p></li>`)}</ul></section>
-    <section class="lhost"><div class="wrap"><${Rise} as="header"><div><h2 class="big">Hosting a MUN?</h2><p>It is free. Every school is checked before it gets an account, which keeps fake MUNs off the site.</p></div><a class="btn white" href="/host">Host a MUN</a><//><${Rise} as="ol">${HOW.map(([t, d], i) => html`<li key=${t} style=${`--i:${i}`}><i></i><b>${t}</b>${d}</li>`)}<//></div></section>`;
+    <section class="lhost"><div class="wrap"><${Rise} as="header"><div><h2 class="big">Hosting a MUN?</h2><p>It is free, and works on any phone or laptop without an app. Every school is checked before it gets an account, which keeps fake MUNs off the site. It has been tested with 400 delegates voting at the same moment.</p></div><a class="btn white" href="/host">Host a MUN</a><//><${Rise} as="ol">${HOW.map(([t, d], i) => html`<li key=${t} style=${`--i:${i}`}><i></i><b>${t}</b>${d}</li>`)}<//></div></section>`;
+}
+// The film. Nothing is downloaded until someone presses play.
+function Film() {
+  const v = useRef(), [on, setOn] = useState(false), play = () => { setOn(true); v.current.play().catch(() => {}); };
+  return html`<div class="vid"><video ref=${v} controls=${on} preload="none" playsinline poster="/media/mundesk-film.webp" width="1280" height="720" aria-label="MUNdesk in 30 seconds" onEnded=${() => { v.current.load(); setOn(false); }}><source src="/media/mundesk-30s.mp4" type="video/mp4" /><track kind="captions" src="/media/mundesk-30s.vtt" srclang="en" label="English" /></video>${!on && html`<button type="button" class="play" onClick=${play}><span><i><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1.5v17L17 10z" fill="currentColor" /></svg></i>Play the film<small>0:32, with sound</small></span></button>`}</div>`;
+}
+// What the hall sees at the closing ceremony, with made-up winners. It plays when it comes into view.
+const PEOPLE = { ke: { name: 'Kenya', country: 'ke', person: 'Amina Odhiambo', school: 'Cedar Hill School' }, fr: { name: 'France', country: 'fr', person: 'Elise Laurent', school: 'Palm Bay School' }, jp: { name: 'Japan', country: 'jp', person: 'Haruto Sato', school: 'North Gate Academy' } };
+function Awards() {
+  const box = useRef(), [k, setK] = useState(0), [st, setSt] = useState(0), t = useRef();
+  const run = () => { clearTimeout(t.current); setK(x => x + 1); setSt(1); t.current = setTimeout(() => setSt(2), 4200); };
+  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { run(); io.disconnect(); } }, { threshold: .5 }); io.observe(box.current); return () => { io.disconnect(); clearTimeout(t.current); }; }, []);
+  return html`<section class="lawards"><div class="wrap"><${Rise} c="lat"><h2 class="big">End with a proper ceremony</h2><p>Chairs give points during the debate, then choose a winner and runners-up. At the closing ceremony, each one appears on the big screen with their name, school and flag.</p><p>The room sees who won, never the scores.</p><div class="row"><button type="button" class="btn white" onClick=${run}>Play it again</button><a class="btn line" href="/help/organiser">How it works</a></div><//>
+    <div class="ldemo" ref=${box} aria-hidden="true">${st ? html`<${AwardShow} key=${k + '-' + st} title="Human Rights Council" run=${['fr', 'jp']} win=${st === 2 ? 'ke' : null} find=${id => ({ id, ...PEOPLE[id] })} live=${false} />` : html`<div class="stage"><div class="st-beams"><i></i><i></i></div><p class="st-com">Human Rights Council</p></div>`}</div></div></section>`;
 }
 // The same list for someone who is logged in, where the rest of the landing page would only be in the way.
 function Find({ c }) {

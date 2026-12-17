@@ -65,14 +65,14 @@ function Confetti({ wait }) {
   }, []);
   return html`<canvas class="st-conf" ref=${ref} aria-hidden="true"></canvas>`;
 }
-export function AwardShow({ title, run = [], win, find = person, who }) {
+export function AwardShow({ title, run = [], win, find = person, who, live = true }) {
   const p = look(find, who), r = run.map(p), w = win && p(win), many = r.length > 1;
   return html`<div class=${'stage' + (w ? ' is-win' : '')}><div class="st-beams" aria-hidden="true"><i></i><i></i></div><div class="st-glow" aria-hidden="true"></div>
     <p class="st-com">${title}</p>
-    ${w ? html`<section class="st-win" aria-live="polite"><p class="st-drum" aria-hidden="true">And the winner is</p>
+    ${w ? html`<section class="st-win" aria-live=${live ? 'polite' : null}><p class="st-drum" aria-hidden="true">And the winner is</p>
         <div class="st-card"><p class="st-label">Winner</p><${BigFlag} c=${w.country} /><h2 class="st-name">${w.person || w.name}</h2><${Of} p=${w} /></div>
         ${r.length > 0 && html`<div class="st-also"><span>${many ? 'Runners-up' : 'Runner-up'}</span>${r.map(x => html`<span class="st-chip" key=${x.id}><${Flag} c=${x.country} w=${34} /><span><b>${x.person || x.name}</b><small>${x.name}</small></span></span>`)}</div>`}</section><${Confetti} wait=${1700} />`
-      : html`<section class="st-runs" aria-live="polite"><h2 class="st-head">${many ? 'Runners-up' : 'Runner-up'}</h2><div class=${'st-cards n' + r.length}>${r.map((x, i) => html`<article class="st-rc" key=${x.id} style=${`--i:${i}`}><${BigFlag} c=${x.country} /><h3>${x.person || x.name}</h3><${Of} p=${x} /></article>`)}</div></section>`}</div>`;
+      : html`<section class="st-runs" aria-live=${live ? 'polite' : null}><h2 class="st-head">${many ? 'Runners-up' : 'Runner-up'}</h2><div class=${'st-cards n' + r.length}>${r.map((x, i) => html`<article class="st-rc" key=${x.id} style=${`--i:${i}`}><${BigFlag} c=${x.country} /><h3>${x.person || x.name}</h3><${Of} p=${x} /></article>`)}</div></section>`}</div>`;
 }
 // The closing ceremony: an organiser steps through every committee.
 export function Ceremony() {
