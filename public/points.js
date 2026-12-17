@@ -44,14 +44,39 @@ export function WinnersTab() {
     <div class="end">${aw && html`<${Btn} on=${() => setEdit(false)}>Cancel<//>`}<${Btn} c="pri" disabled=${!win} on=${async () => { if (await act('award', { win, run }, 'Winners saved')) setEdit(false); }}>Save the winners<//></div></section>`;
 }
 
-/* ---------- what the room sees: runners-up, then the winner, and nothing else ---------- */
-const Name = ({ p, w }) => html`<div class="an"><${Flag} c=${p.country} w=${w} /><div><b>${p.name}</b>${p.person && html`<span>${p.person}${p.school ? `, ${p.school}` : ''}</span>`}</div></div>`;
-export function AwardShow({ title, run, win, find = person }) {
-  return html`<div class="show"><p class="at">${title}</p>${win && html`<section class="aw1" key="w"><h2>Winner</h2><${Name} p=${find(win)} w=${120} /></section>`}${run?.length > 0 && html`<section class=${'aw2' + (win ? ' low' : '')} key="r"><h2>${run.length > 1 ? 'Runners-up' : 'Runner-up'}</h2><div>${run.map(id => html`<${Name} key=${id} p=${find(id)} w=${win ? 48 : 84} />`)}</div></section>`}</div>`;
+/* ---------- what the room sees: runners-up, then the winner, and nothing else. Made for a big screen in a hall ---------- */
+// who: names that delegates' own phones do not have otherwise.
+const look = (find, who) => id => ({ ...find(id), ...(who?.[id] || {}) });
+const BigFlag = ({ c }) => c ? html`<span class="st-fl"><img src=${`/flags/${c}.svg`} alt="" /></span>` : null;
+const Of = ({ p }) => html`<p class="st-of">${p.person ? `Delegate of ${p.name}` : ''}${p.school ? `${p.person ? ', ' : ''}${p.school}` : ''}</p>`;
+// Paper confetti, thrown from the two bottom corners when the winner appears.
+function Confetti({ wait }) {
+  const ref = useRef();
+  useEffect(() => {
+    const cv = ref.current; if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf, t0, bits = []; const x = cv.getContext('2d'), C = ['#ffffff', '#9cc2ff', '#3d86ff', '#f5c451', '#ffffff'];
+    const fit = () => { const r = devicePixelRatio || 1; cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r; x.setTransform(r, 0, 0, r, 0, 0); };
+    const start = () => { fit(); const w = cv.clientWidth, h = cv.clientHeight, s = Math.max(.5, Math.min(1.6, w / 1200)); bits = Array.from({ length: Math.round(110 + 90 * s) }, (_, i) => { const l = i % 2, a = (l ? -1 : 1) * (.35 + Math.random() * .5), v = (1 + Math.random() * .9) * h * 1.25; return { x: l ? w : 0, y: h, vx: Math.sin(a) * v * (l ? 1 : 1), vy: -Math.cos(Math.abs(a)) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: (7 + Math.random() * 7) * s, h: (11 + Math.random() * 9) * s, c: C[i % C.length], f: Math.random() * 6, d: .985 + Math.random() * .01 }; }); t0 = performance.now(); let last = t0;
+      const frame = now => { const dt = Math.min(.05, (now - last) / 1000), h2 = cv.clientHeight; last = now; x.clearRect(0, 0, cv.clientWidth, h2); let on = 0;
+        for (const b of bits) { b.vx *= b.d; b.vy = b.vy * b.d + h2 * 1.1 * dt; b.x += b.vx * dt + Math.sin(now / 300 + b.f) * .6; b.y += b.vy * dt; b.r += b.vr * dt; if (b.y < h2 + 40) on++; x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.scale(1, Math.cos(now / 160 + b.f)); x.fillStyle = b.c; x.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); x.restore(); }
+        if (on) raf = requestAnimationFrame(frame); else x.clearRect(0, 0, cv.clientWidth, h2); };
+      raf = requestAnimationFrame(frame); };
+    const t = setTimeout(start, wait); addEventListener('resize', fit); return () => { clearTimeout(t); cancelAnimationFrame(raf); removeEventListener('resize', fit); };
+  }, []);
+  return html`<canvas class="st-conf" ref=${ref} aria-hidden="true"></canvas>`;
+}
+export function AwardShow({ title, run = [], win, find = person, who }) {
+  const p = look(find, who), r = run.map(p), w = win && p(win), many = r.length > 1;
+  return html`<div class=${'stage' + (w ? ' is-win' : '')}><div class="st-beams" aria-hidden="true"><i></i><i></i></div><div class="st-glow" aria-hidden="true"></div>
+    <p class="st-com">${title}</p>
+    ${w ? html`<section class="st-win" aria-live="polite"><p class="st-drum" aria-hidden="true">And the winner is</p>
+        <div class="st-card"><p class="st-label">Winner</p><${BigFlag} c=${w.country} /><h2 class="st-name">${w.person || w.name}</h2><${Of} p=${w} /></div>
+        ${r.length > 0 && html`<div class="st-also"><span>${many ? 'Runners-up' : 'Runner-up'}</span>${r.map(x => html`<span class="st-chip" key=${x.id}><${Flag} c=${x.country} w=${34} /><span><b>${x.person || x.name}</b><small>${x.name}</small></span></span>`)}</div>`}</section><${Confetti} wait=${1700} />`
+      : html`<section class="st-runs" aria-live="polite"><h2 class="st-head">${many ? 'Runners-up' : 'Runner-up'}</h2><div class=${'st-cards n' + r.length}>${r.map((x, i) => html`<article class="st-rc" key=${x.id} style=${`--i:${i}`}><${BigFlag} c=${x.country} /><h3>${x.person || x.name}</h3><${Of} p=${x} /></article>`)}</div></section>`}</div>`;
 }
 // The closing ceremony: an organiser steps through every committee.
 export function Ceremony() {
   const cs = list('coms', c => c.award).sort((a, b) => a.at - b.at), steps = cs.flatMap(c => [...(c.award.run.length ? [{ c, run: c.award.run }] : []), { c, run: c.award.run, win: c.award.win }]), [i, setI] = useState(-1), x = steps[i], move = n => setI(v => Math.max(-1, Math.min(steps.length - 1, v + n)));
   useEffect(() => { const h = e => { if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); move(1); } if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); move(-1); } }; addEventListener('keydown', h); return () => removeEventListener('keydown', h); }, [steps.length]);
-  return html`<div class="screen cer"><header><b>${D.mun.name}</b><div class="row"><button class="btn line" disabled=${i < 0} onClick=${() => move(-1)}>Back</button><button class="btn white" disabled=${i >= steps.length - 1} onClick=${() => move(1)}>Next</button><button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button><button class="btn line" onClick=${() => go('#/admin/winners')}>Close</button></div></header><main class="idle">${x ? html`<${AwardShow} key=${x.c.id + !!x.win} title=${x.c.name} run=${x.run} win=${x.win} find=${id => one('users', id) || { name: 'Former delegation' }} />` : html`<div><h1>Awards</h1><p>${steps.length ? 'Press Next to begin' : 'No committee has chosen its winners yet'}</p></div>`}</main></div>`;
+  return html`<div class="screen cer"><header><b>${D.mun.name}</b><div class="row"><button class="btn line" disabled=${i < 0} onClick=${() => move(-1)}>Back</button><button class="btn white" disabled=${i >= steps.length - 1} onClick=${() => move(1)}>Next</button><button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button><button class="btn line" onClick=${() => go('#/admin/winners')}>Close</button></div></header><main class="idle">${x ? html`<${AwardShow} key=${x.c.id + !!x.win} title=${x.c.name} run=${x.run} win=${x.win} find=${id => one('users', id) || { name: 'Former delegation' }} />` : html`<div class="stage st-open"><div class="st-beams" aria-hidden="true"><i></i><i></i></div><p class="st-com">${D.mun.name}</p><h1>Awards</h1><p class="st-hint">${steps.length ? `${plural(cs.length, 'committee')}. Press Next or the space bar to begin.` : 'No committee has chosen its winners yet.'}</p></div>`}${i >= 0 && html`<p class="st-step" aria-hidden="true">${i + 1} / ${steps.length}</p>`}</main></div>`;
 }

@@ -71,13 +71,13 @@ function Side({ ballot }) {
 // Delegates follow the debate here. Chairs control it under Resolutions, Debate.
 export function ProjectorPage() {
   useTick(); const { c, r } = now(), aw = c.award?.stage ? c.award : null;
-  if (aw) return html`<div class="head"><h1>Projector</h1></div><div class="awbox"><${AwardShow} title=${c.name} run=${aw.run} win=${aw.stage === 2 ? aw.win : null} /></div>`;
+  if (aw) return html`<div class="head"><h1>Projector</h1></div><div class="awbox"><${AwardShow} key=${aw.stage} title=${c.name} run=${aw.run} win=${aw.stage === 2 ? aw.win : null} who=${aw.who} /></div>`;
   return html`<div class="head"><h1>Projector</h1>${r && html`<a class="btn" href=${'#/screen/' + c.id} target="_blank"><${Icon} n="screen" />Full screen</a>`}</div>
     ${r ? html`<div class="proj"><header>${r.code}: ${r.title}</header><div><${DocView} f=${r.file} key=${r.file.id} /></div><aside><${Side} ballot /></aside></div>` : html`<${Empty} t="Nothing is being debated right now. The resolution appears here as soon as the chair starts." />`}`;
 }
 export function Screen() {
   useTick(); const { c, r, v, done } = now(), [z, setZ] = useState(1), aw = c.award?.stage ? c.award : null;
-  if (aw) return html`<div class="screen cer"><header><b>${D.mun.name}</b><div class="row"><button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button></div></header><main class="idle"><${AwardShow} title=${c.name} run=${aw.run} win=${aw.stage === 2 ? aw.win : null} /></main></div>`;
+  if (aw) return html`<div class="screen cer"><header><b>${D.mun.name}</b><div class="row"><button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button></div></header><main class="idle"><${AwardShow} key=${aw.stage} title=${c.name} run=${aw.run} win=${aw.stage === 2 ? aw.win : null} who=${aw.who} /></main></div>`;
   return html`<div class="screen"><header><b>${r ? `${r.code}: ${r.title}` : c.name}</b><div class="row">${r && html`<button class="btn line" aria-label="Smaller" onClick=${() => setZ(Math.max(.5, z - .15))}>A−</button><button class="btn line" aria-label="Larger" onClick=${() => setZ(Math.min(1.6, z + .15))}>A+</button>`}<button class="btn line" onClick=${() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>Full screen</button></div></header>
     ${r ? html`<main><div class="paper"><div style=${`width:${Math.round(z * 100)}%;font-size:${z}em`}><${DocView} f=${r.file} key=${r.file.id} /></div></div><aside><${Side} /></aside></main>` : html`<main class="idle"><div><h1>${D.mun.name}</h1><p>${c.name}</p>${D.mun.schedule && html`<${NowNext} text=${D.mun.schedule} start=${D.mun.start} />`}${(v || done) && html`<${Side} />`}</div></main>`}</div>`;
 }

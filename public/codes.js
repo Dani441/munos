@@ -29,7 +29,7 @@ export function Codes({ r, close }) {
   const l = r.creds, mun = l[0]?.mun || D.mun?.name || '', one = l.length === 1, text = l.map(x => `${top(x)}${x.committee ? ` (${x.committee})` : ''}: ${pretty(x.code)}\n${loginLink(x.code)}`).join('\n\n');
   const file = () => save('mundesk-codes.csv', csv([['Committee', 'Name', 'Student', 'School', 'Role', 'Code', 'Login link'], ...l.map(x => [x.committee, x.name, x.person, x.school, ROLE[x.role], pretty(x.code), loginLink(x.code)])]));
   return html`<${Modal} wide=${!one} title=${r.title || (one ? 'Login code' : plural(l.length, 'login code'))} close=${close}>${r.intro && html`<p class="noprint">${r.intro}</p>`}
-    ${!one && html`<p class="mute noprint">You can open these again at any time under People. To save paper, send each person their code instead of printing.</p>`}<${Cards} l=${l} mun=${mun} />
+    ${!one && html`<p class="mute noprint">You can open these again at any time under People. You can also send each person their code in a message.</p>`}<${Cards} l=${l} mun=${mun} />
     <div class="row noprint"><${Btn} c=${r.go ? '' : 'pri'} on=${() => copy(text, 'Copied. Paste it into a message.')}>Copy${one ? ' code and link' : ' all'}<//>${one ? html`<${Btn} on=${() => save('MUNdesk code.txt', `${mun}\n${text}\n`, 'text/plain')}>Save as a file<//>` : html`<${Btn} on=${file}>Download a list<//>`}<${Btn} on=${() => window.print()}><${Icon} n="print" />Print<//></div>
     ${r.go && html`<div class="end noprint"><${Btn} c="pri" on=${r.go}>${r.next}<//></div>`}<//><div class="printcards"><${Cards} l=${l} mun=${mun} /></div>`;
 }
