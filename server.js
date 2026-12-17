@@ -4,13 +4,14 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import express from 'express';
-import mammoth from 'mammoth';
-import { open, flush, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
+import { open, flush, stamp, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
 import { askHost, seeInvite, takeInvite, seeAsk, confirmAsk, seeApprove, answer, post, site, search } from './lib/hosts.js';
 import { ready } from './lib/draw.js';
-import { inside, open_, text, lost, robots, sitemap, toRoute } from './lib/seo.js';
+import { origin, inside, open_, text, lost, robots, sitemap, toRoute } from './lib/seo.js';
+import { load, file } from './lib/files.js';
+import { docxOk, docxHtml } from './lib/docx.js';
 import { mail, ticket, checkTicket } from './lib/mail.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -37,10 +38,12 @@ app.use((q, r, n) => {
 app.get('/healthz', (q, r) => r.send('ok'));
 app.get('/robots.txt', (q, r) => r.type('text/plain').send(robots(q)));
 app.get('/sitemap.xml', (q, r) => search().on ? r.type('application/xml').send(sitemap(q)) : r.status(404).type('text/plain').send('The site is not open to search engines yet.'));
+// A page drawn for one visitor is good for the next, until something on it may have changed.
+const kept = new Map(), drawn = (k, f) => { const o = kept.get(k), t = Date.now(); if (o && o.n === stamp.n && o.t > t - 20000) return o.x; const x = f(); if (x.status === 200) { if (kept.size > 200) kept.clear(); kept.set(k, { x, t, n: stamp.n }); } return x; };
 // Pages. Each has one address: no trailing slash, no /index.html.
 app.get(/^\/(?!api(\/|$))(?:[^.]*|index\.html)$/, (q, r) => {
   const p = q.path.replace(/^\/+/, '/').replace(/\/+$/, '').replace(/^\/index\.html$/, '') || '/', to = toRoute(p); if (p !== q.path) return r.redirect(301, p + q.url.slice(q.path.length));
-  const t = token(q), s = t && get('sess', sha(t)), in_ = s && s.at > Date.now() - SESS && get('users', s.uid), x = to ? in_ ? inside(q) : open_(q, to) : text(q, p) || lost(q);
+  const t = token(q), s = t && get('sess', sha(t)), in_ = s && s.at > Date.now() - SESS && get('users', s.uid), x = to && in_ ? inside(q) : drawn(p + '\n' + origin(q), () => to ? open_(q, to) : text(q, p) || lost(q));
   if (!x.index) r.set('X-Robots-Tag', 'noindex'); r.status(x.status).set({ 'Cache-Control': 'private, no-cache', Vary: 'Cookie' }).type('html').send(x.html);
 });
 app.use(express.static(path.join(root, 'public'), { index: false, redirect: false, setHeaders: (r, f) => r.set('Cache-Control', /flags|fonts|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache') }));
@@ -110,22 +113,24 @@ app.post('/api/team', json, wrap(async (q, r) => { human(q.body); limit(q, 'team
 
 /* ---------- live updates: one event stream per open tab, sending only what changed ---------- */
 const clients = new Set();
-function push(c) {
+// "round" holds what is the same for several people, so a change seen by fifty phones is worked out once and not fifty times.
+function push(c, round, texts) {
   const u = get('users', c.uid);
   if (!u || !get('sess', c.sid)) { c.res.write('event: bye\ndata: {}\n\n'); c.res.end(); clients.delete(c); return; }
-  const cid = isAdm(u) ? c.cid : u.cid, v = view(u, cid, c.mid), set = {}, gone = []; let n = 0;
-  for (const k in v) { const s = JSON.stringify(v[k]); if (c.last.get(k) !== s) { c.last.set(k, s); set[k] = v[k]; n++; } }
-  for (const k of c.last.keys()) if (!(k in v)) { c.last.delete(k); gone.push(k); n++; }
-  if (n || c.first) { c.res.write(`data: ${JSON.stringify({ now: Date.now(), set, del: gone, first: c.first || undefined })}\n\n`); c.first = false; }
+  const cid = isAdm(u) ? c.cid : u.cid, v = view(u, cid, c.mid, round), set = [], gone = [];
+  for (const k in v) { const x = v[k]; let s = texts.get(x); if (s === undefined) { s = JSON.stringify(x); if (x && typeof x === 'object') texts.set(x, s); } if (s !== undefined && c.last.get(k) !== s) { c.last.set(k, s); set.push(`${JSON.stringify(k)}:${s}`); } }
+  for (const k of c.last.keys()) if (!(k in v)) { c.last.delete(k); gone.push(k); }
+  if (set.length || gone.length || c.first) { c.res.write(`data: {"now":${Date.now()},"set":{${set.join(',')}},"del":${JSON.stringify(gone)}${c.first ? ',"first":true' : ''}}\n\n`); c.first = false; }
 }
 // Only the committee that changed is recalculated. Without an id, everyone is.
-let timer, changed = new Set();
-const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && !['owner', 'host'].includes(u.role) && !ch.has('*') && !ch.has(isAdm(u) || u.role === 'director' ? 'm' + u.mid : u.cid)) continue; try { push(c); } catch (e) { console.error(e); } } }, 60); };
+// When one round takes long, the next waits longer, so that saving votes and notes always goes first.
+let timer, changed = new Set(), took = 0;
+const touch = cid => { changed.add(cid || '*'); const c = cid && get('coms', cid); if (c) changed.add('m' + c.mid); timer ||= setTimeout(() => { timer = null; const ch = changed; changed = new Set(); const round = new Map(), texts = new Map(), t0 = performance.now(); for (const c of [...clients]) { const u = get('users', c.uid); if (u && !['owner', 'host'].includes(u.role) && !ch.has('*') && !ch.has(isAdm(u) || u.role === 'director' ? 'm' + u.mid : u.cid)) continue; try { push(c, round, texts); } catch (e) { console.error(e); } } took = performance.now() - t0; }, Math.min(500, Math.max(60, took * 1.5))); };
 const kick = () => touch();
 app.get('/api/stream', auth, (q, r) => {
   r.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }); r.flushHeaders(); r.write('retry: 2000\n\n');
   const c = { res: r, uid: q.user.id, sid: q.sid, cid: String(q.query.cid || '') || null, mid: String(q.query.mid || '') || null, last: new Map(), first: true };
-  clients.add(c); push(c);
+  clients.add(c); push(c, new Map(), new Map());
   q.on('close', () => clients.delete(c));
 });
 setInterval(() => { for (const c of clients) c.res.write(': hi\n\n'); }, 20000).unref();
@@ -160,19 +165,20 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
   if (sum(all('files', f => f.mid === mid)) > 60e6) throw new Bad('This MUN has used its 60 MB of file space. Delete some files first.');
   if (sum(all('files')) > 800e6) throw new Bad('The server’s file space is full. Tell the site owner.');
   if (ext === 'pdf' && !q.body.subarray(0, 1024).includes('%PDF')) throw new Bad('That file is not a real PDF.');
-  if (ext === 'docx') await mammoth.extractRawText({ buffer: q.body }).catch(() => { throw new Bad('That Word file could not be opened.'); });
+  if (ext === 'docx') { if (!await docxOk(q.body)) throw new Bad('That Word file could not be opened.'); }
   const id = uid(); await putFile(id, q.body);
   put('files', { id, name, size: q.body.length, type: ext, by: q.user.id, mid, cid: q.user.cid, at: Date.now() }); await flush();
   r.json({ id, name, size: q.body.length, type: ext });
 }));
 const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || u.role === 'host' && get('muns', f.mid)?.host === u.id || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && (d.cid === u.cid || u.role === 'director' && f.mid === u.mid)).length;
 const pages = new Map(); // the last few Word files, already turned into HTML
+let line = Promise.resolve(); const oneByOne = f => { const x = line.then(f); line = x.catch(() => {}); return x; }; // several at once would need a lot of memory
 app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
   const f = get('files', q.params.id); if (!f || !canRead(q.user, f)) return r.status(404).send('That file is not available.');
   r.set('Cache-Control', 'private, max-age=3600'); const html = q.path.startsWith('/api/html') && f.type === 'docx';
-  if (html && pages.has(f.id)) return r.json({ html: pages.get(f.id) });
+  // A whole committee opens the same file at once, so it is turned into a page once and everyone waits for that.
+  if (html) { let x = pages.get(f.id); if (!x) { pages.set(f.id, x = oneByOne(async () => { const d = await getFile(f.id); return d && JSON.stringify({ html: await docxHtml(d) }); })); x.then(o => o || pages.delete(f.id), () => pages.delete(f.id)); if (pages.size > 40) pages.delete(pages.keys().next().value); } const h = await x; return h ? r.type('json').send(h) : r.status(404).send('That file is no longer stored.'); }
   const d = await getFile(f.id); if (!d) return r.status(404).send('That file is no longer stored.');
-  if (html) { const h = (await mammoth.convertToHtml({ buffer: d }, { convertImage: mammoth.images.imgElement(async () => ({ src: '' })) })).value; pages.set(f.id, h); if (pages.size > 12) pages.delete(pages.keys().next().value); return r.json({ html: h }); }
   r.set({ 'Content-Type': TYPES[f.type], 'Content-Disposition': `${f.type === 'pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
   r.send(d);
 }));
@@ -200,7 +206,7 @@ app.use('/api', (q, r) => r.status(404).json({ error: 'Not found.' }));
 app.use((e, q, r, n) => r.status(e.status || 500).json({ error: e.status === 413 ? 'That is too large.' : 'That request could not be read.' }));
 
 /* ---------- start ---------- */
-await open(); await ready();
+await open(); await ready(); load(path.join(root, 'public')).catch(e => console.error(e));
 const AU = (process.env.ADMIN_USER || 'admin123').toLowerCase(), AP = process.env.ADMIN_PASS || 'admin123';
 if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN === '1') {
   const u = all('users', u => u.username === AU)[0] || { id: uid(), username: AU, name: 'Site owner', country: '', cid: null, observer: false };
@@ -212,6 +218,7 @@ const DEMO = 3; // raise this to replace the demo MUNs once on the next start
 if (get('meta', 'demo')?.v !== DEMO && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }
 await flush();
 const PORT = process.env.PORT || 3000;
-const server = http.createServer(app).listen(PORT, '0.0.0.0', () => console.log(`MUNdesk is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
+const server = http.createServer((q, r) => file(q, r, !search().on) || app(q, r)).listen(PORT, '0.0.0.0', () => console.log(`MUNdesk is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
+server.keepAliveTimeout = 120000; server.headersTimeout = 121000; // longer than the proxy in front keeps a connection, or taps now and then hit one that has just closed
 app.locals.persistent = persistent;
 process.on('SIGTERM', async () => { for (const c of clients) c.res.end(); server.close(); await flush().catch(console.error); process.exit(0); });

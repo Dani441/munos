@@ -65,7 +65,7 @@ function now() { const c = com(), last = list('votes', x => !x.open).sort((x, y)
 const voted = v => v.count ?? Object.keys(v.ballots).length;
 function Side({ ballot }) {
   const { r, a, v, done } = now(), ad = r ? list('amends', x => x.rid === r.id && x.status === 'passed') : [];
-  return html`${v && html`<section><p>Voting is open</p><h2>${v.title}</h2>${!ballot && html`<strong>${voted(v)} of ${v.elig.length}</strong>`}</section>`}${!v && done && html`<section><p>${done.title}</p><strong>${done.result.pass ? 'Passed' : 'Failed'}</strong><p>${done.result.for} for, ${done.result.against} against, ${done.result.abstain} abstaining</p></section>`}
+  return html`${v && html`<section><p>Voting is open</p><h2>${v.title}</h2>${!ballot && html`<strong>${voted(v)} of ${v.of ?? v.elig.length}</strong>`}</section>`}${!v && done && html`<section><p>${done.title}</p><strong>${done.result.pass ? 'Passed' : 'Failed'}</strong><p>${done.result.for} for, ${done.result.against} against, ${done.result.abstain} abstaining</p></section>`}
     ${a && html`<section><p>Amendment by ${name(a.by)}</p><h2>${amTitle(a)}</h2><p class="body">${a.t}</p></section>`}${r && html`<section><p>Main submitter</p><${Who} id=${r.by} w=${34} /></section>${r.co.length > 0 && html`<section><p>Allied countries</p>${r.co.map(x => html`<${Who} id=${x.uid} w=${26} />`)}</section>`}`}${ad.length > 0 && html`<section><p>Adopted amendments</p>${ad.map(x => html`<div><b>${amTitle(x)}</b>${x.t && html`<p class="body">${x.t}</p>`}</div>`)}</section>`}`;
 }
 // Delegates follow the debate here. Chairs control it under Resolutions, Debate.

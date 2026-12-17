@@ -12,7 +12,7 @@ const un = t => t.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g,
 try {
   for (let i = 0; i < 60 && !await fetch(B + '/healthz').catch(() => 0); i++) await sleep(100);
   const own = (await post('login', { username: 'admin123', password: 'admin123' })).ck, go = (a, b) => post('do', { a, ...b }, own), pub = () => get('/api/public').then(r => JSON.parse(r.t).muns);
-  const PAGES = ['/', '/mun-software', '/muns', '/host', '/guides', ...['how-to-host-a-mun', 'how-to-write-a-mun-resolution', 'how-to-chair-a-mun-committee', 'mun-points-and-motions', 'mun-awards-and-marking', 'mun-conferences-in-qatar'].map(x => '/guides/' + x), '/help', ...['chair', 'school', 'delegate', 'organiser'].map(x => '/help/' + x), '/privacy', '/terms'];
+  const PAGES = ['/', '/mun-software', '/muns', '/host', '/guides', ...['how-to-host-a-mun', 'how-to-write-a-mun-resolution', 'how-to-chair-a-mun-committee', 'mun-points-and-motions', 'mun-awards-and-marking'].map(x => '/guides/' + x), '/help', ...['chair', 'school', 'delegate', 'organiser'].map(x => '/help/' + x), '/privacy', '/terms'];
   // hidden, which is how it starts
   for (const p of [...PAGES, '/robots.txt', '/preview.png', '/app.js']) { const r = await get(p); assert.equal(r.st, 200, p); assert.equal(r.x, 'noindex', p); if (r.t.startsWith('<!doctype')) assert.match(r.t, /<meta name="robots" content="noindex">/, p); }
   assert.equal((await get('/sitemap.xml')).st, 404); assert.doesNotMatch((await get('/robots.txt')).t, /Sitemap|Disallow: \/$/m);
@@ -34,10 +34,15 @@ try {
   for (const h of links) assert.equal((await get(h)).st, 200, 'broken link ' + h);
   assert.match((await get('/')).t, /google-site-verification" content="abcdefghijklmnopqrstuvwxyz012345"/);
   // never listed: demos, empty countries, missing pages, the app itself, the API
-  for (const [p, st] of [['/mun/' + demo, 200], ['/muns/france', 200], ['/nope', 404], ['/guides/nope', 404], ['/guides/constructor', 404], ['/mun/nope', 404], ['/muns/nowhere', 404], ['/help/nobody', 404], ['/api/public', 200], ['/%E0%A4%A', 404]]) { const r = await get(p); assert.ok(r.st === st || p.includes('%E0') && r.st === 400, `${p} ${r.st}`); assert.equal(r.x, 'noindex', p); }
+  for (const [p, st] of [['/mun/' + demo, 200], ['/muns/france', 200], ['/nope', 404], ['/guides/nope', 404], ['/guides/mun-conferences-in-qatar', 404], ['/guides/constructor', 404], ['/mun/nope', 404], ['/muns/nowhere', 404], ['/help/nobody', 404], ['/api/public', 200], ['/%E0%A4%A', 404]]) { const r = await get(p); assert.ok(r.st === st || p.includes('%E0') && r.st === 400, `${p} ${r.st}`); assert.equal(r.x, 'noindex', p); }
   const inn = await get('/', { headers: { cookie: own } }); assert.equal(inn.x, 'noindex'); assert.doesNotMatch(inn.t, /id="data"|lhero/);
   for (const [a, b] of [['/help/', '/help'], ['/index.html', '/'], ['/guides/?a=1', '/guides?a=1']]) { const r = await get(a); assert.equal(r.st, 301); assert.equal(r.to, b); }
   const sm = (await get('/sitemap.xml')).t, locs = [...sm.matchAll(/<loc>([^<]*)/g)].map(x => x[1].replace(O, '')); for (const p of [...PAGES, '/mun/' + id, '/muns/qatar']) assert.ok(locs.includes(p), p); assert.ok(!sm.includes(demo)); assert.equal(new Set(locs).size, locs.length); for (const p of locs) assert.equal((await get(p)).x, null, p); assert.match((await get('/robots.txt')).t, /Sitemap: https:\/\/mun\.example\/sitemap\.xml/);
   await go('site.google', { on: false }); assert.equal((await get('/')).x, 'noindex'); assert.equal((await get('/sitemap.xml')).st, 404);
+  // scripts and styles come from memory, compressed, and are not sent again when nothing changed; a page shows a change at once
+  for (let i = 0; i < 40 && (await fetch(B + '/app.js', { headers: { 'accept-encoding': 'br' } })).headers.get('content-encoding') !== 'br'; i++) await sleep(50);
+  const js = await fetch(B + '/app.js?x=1', { headers: { 'accept-encoding': 'gzip, br' } }), raw = fs.readFileSync('public/app.js', 'utf8'); assert.equal(js.headers.get('content-encoding'), 'br'); assert.equal(await js.text(), raw); assert.equal((await get('/app.js', { headers: { 'accept-encoding': 'identity' } })).t, raw);
+  assert.equal((await fetch(B + '/app.js', { headers: { 'if-none-match': js.headers.get('etag') } })).status, 304); assert.equal((await fetch(B + '/flags/qa.svg')).headers.get('content-type'), 'image/svg+xml'); for (const p of ['/../server.js', '/%2e%2e/server.js', '/nope.js', '/vendor/']) assert.notEqual((await get(p)).st, 200, p);
+  await get('/privacy'); await go('site.set', { name: 'New Name Here', email: 'new@site.qa' }); assert.match((await get('/privacy')).t, /New Name Here/);
   console.log('Public pages, sitemap and the Google switch: all passed.');
 } finally { srv.kill(); }

@@ -146,6 +146,8 @@ npm start
 
 Then open http://localhost:3000. `npm test` checks the dates and the schedule reader, then plays through a whole session and checks the rules.
 
+`node test/load.mjs 400 8` runs a whole conference at once against a copy of the site: 400 delegates in 8 committees arrive in one minute, debate, open a resolution together, vote together three times, and lose the Wi-Fi. Read the top of the file for how to slow it down to the speed of Render's free plan.
+
 Run one copy of the server at a time. It keeps the live session in memory and writes every change to the database.
 
 ## Credits
