@@ -153,3 +153,7 @@ Run one copy of the server at a time. It keeps the live session in memory and wr
 ## Credits
 
 Flags from flag-icons (MIT). Fonts: Schibsted Grotesk and Source Serif 4 (SIL Open Font License). Interface built with Preact and htm. PDFs are shown with PDF.js (Apache 2.0).
+
+## Keeping the free server awake
+
+Render's free plan puts the site to sleep after 15 minutes without visitors, and the next visitor waits up to a minute. Set `KEEP_AWAKE_UNTIL` to a date (for example `2027-01-01`) and until then the site visits itself every 10 minutes so it stays awake. Every awake hour counts against Render's 750 free hours a month, which all your free services share. On a paid plan, leave it out.

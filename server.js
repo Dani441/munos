@@ -12,7 +12,7 @@ import { ready } from './lib/draw.js';
 import { origin, inside, open_, text, lost, robots, sitemap, toRoute } from './lib/seo.js';
 import { load, file } from './lib/files.js';
 import { docxOk, docxHtml } from './lib/docx.js';
-import { mail, ticket, checkTicket } from './lib/mail.js';
+import { mail, ticket, checkTicket, HOME } from './lib/mail.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express(), DAY = 864e5, SESS = 14 * DAY;
@@ -221,6 +221,13 @@ else if (get('meta', 'demo')?.v !== DEMO) { await makeDemo().catch(e => console.
 await flush();
 const PORT = process.env.PORT || 3000;
 const server = http.createServer((q, r) => file(q, r, !search().on) || app(q, r)).listen(PORT, '0.0.0.0', () => console.log(`MUNdesk is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
+// KEEP_AWAKE_UNTIL=2027-01-01: free hosts put the site to sleep after 15 quiet minutes. Until that date it visits its own
+// public address every 10 minutes so it stays awake (each awake hour counts against the host's free hours), then stops.
+const awake = Date.parse(process.env.KEEP_AWAKE_UNTIL || '');
+if (awake > Date.now() && /^https:/.test(HOME)) {
+  console.log('Keeping the site awake until', new Date(awake).toISOString().slice(0, 10));
+  const t = setInterval(() => { if (Date.now() > awake) return clearInterval(t); fetch(HOME + '/healthz', { signal: AbortSignal.timeout(30000) }).catch(e => console.error('wake:', e.message)); }, 10 * 6e4);
+}
 server.keepAliveTimeout = 120000; server.headersTimeout = 121000; // longer than the proxy in front keeps a connection, or taps now and then hit one that has just closed
 app.locals.persistent = persistent;
 process.on('SIGTERM', async () => { for (const c of clients) c.res.end(); server.close(); await flush().catch(console.error); process.exit(0); });
