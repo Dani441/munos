@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { open, flush, stamp, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
-import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
+import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, removeMun, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
 import { askHost, seeInvite, takeInvite, seeAsk, confirmAsk, seeApprove, answer, post, site, search } from './lib/hosts.js';
 import { ready } from './lib/draw.js';
@@ -215,7 +215,9 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
 const tidy = async () => { emails(); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
 upgrade(); giveCodes(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 const DEMO = 3; // raise this to replace the demo MUNs once on the next start
-if (get('meta', 'demo')?.v !== DEMO && !process.env.NO_DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }
+// NO_DEMO=1: no demo MUNs, and any that are there are removed, so visitors only see real conferences.
+if (process.env.NO_DEMO) { const d = all('muns', m => m.demo); d.forEach(removeMun); if (d.length) console.log('Removed the demo MUNs:', d.map(m => m.name).join(', ')); }
+else if (get('meta', 'demo')?.v !== DEMO) { await makeDemo().catch(e => console.error('demo:', e.message)); put('meta', { id: 'demo', v: DEMO, at: Date.now() }); }
 await flush();
 const PORT = process.env.PORT || 3000;
 const server = http.createServer((q, r) => file(q, r, !search().on) || app(q, r)).listen(PORT, '0.0.0.0', () => console.log(`MUNdesk is running on http://localhost:${PORT} (${persistent ? 'Postgres' : 'local files, not permanent on free hosts'})`));
