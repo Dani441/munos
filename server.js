@@ -155,7 +155,7 @@ app.post('/api/do', auth, json, wrap(async (q, r) => {
 
 /* ---------- files ---------- */
 const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit: '5mb' })(q, r, e => e ? r.status(413).json({ error: 'Files can be 5 MB at most.' }) : n()), wrap(async (q, r) => {
+app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit: '10mb' })(q, r, e => e ? r.status(413).json({ error: 'Files can be 10 MB at most.' }) : n()), wrap(async (q, r) => {
   const name = path.basename(String(q.query.name || 'file')).replace(/[\x00-\x1f"\\]/g, '').slice(-120), ext = name.split('.').pop().toLowerCase();
   if (!TYPES[ext]) throw new Bad('Use a PDF or a Word file (.docx).');
   if (!Buffer.isBuffer(q.body) || !q.body.length) throw new Bad('That file is empty.');
@@ -164,7 +164,7 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
   const cm = get('coms', String(q.query.cid || ''))?.mid, mid = q.user.mid || cm && munOf(q.user, cm)?.id === cm && cm || null, m = get('muns', mid), sum = l => l.reduce((n, f) => n + f.size, 0) + q.body.length;
   if (q.user.role !== 'owner' && m?.status !== 'live') throw new Bad('This MUN has not been approved yet.');
   if (sum(all('files', f => f.mid === mid)) > 60e6) throw new Bad('This MUN has used its 60 MB of file space. Delete some files first.');
-  if (sum(all('files')) > 800e6) throw new Bad('The server’s file space is full. Tell the site owner.');
+  if (sum(all('files')) > 400e6) throw new Bad('The server’s file space is full. Tell the site owner.');
   if (ext === 'pdf' && !q.body.subarray(0, 1024).includes('%PDF')) throw new Bad('That file is not a real PDF.');
   if (ext === 'docx') { if (!await docxOk(q.body)) throw new Bad('That Word file could not be opened.'); }
   const id = uid(); await putFile(id, q.body);
@@ -173,13 +173,15 @@ app.post('/api/upload', auth, (q, r, n) => express.raw({ type: () => true, limit
 }));
 const canRead = (u, f) => u.role === 'owner' || u.role === 'admin' && f.mid === u.mid || u.role === 'host' && get('muns', f.mid)?.host === u.id || f.by === u.id || u.role === 'chair' && f.cid === u.cid || all('resos', x => x.file?.id === f.id && x.cid === u.cid && seesReso(u, x)).length || all('docs', d => d.file.id === f.id && (d.cid === u.cid || u.role === 'director' && f.mid === u.mid)).length;
 const pages = new Map(); // the last few Word files, already turned into HTML
+const loading = new Map(); // files being read right now: a committee opening the same one at once shares one copy in memory
+const readOnce = id => { let x = loading.get(id); if (!x) { loading.set(id, x = getFile(id)); x.finally(() => loading.delete(id)).catch(() => {}); } return x; };
 let line = Promise.resolve(); const oneByOne = f => { const x = line.then(f); line = x.catch(() => {}); return x; }; // several at once would need a lot of memory
 app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
   const f = get('files', q.params.id); if (!f || !canRead(q.user, f)) return r.status(404).send('That file is not available.');
   r.set('Cache-Control', 'private, max-age=3600'); const html = q.path.startsWith('/api/html') && f.type === 'docx';
   // A whole committee opens the same file at once, so it is turned into a page once and everyone waits for that.
   if (html) { let x = pages.get(f.id); if (!x) { pages.set(f.id, x = oneByOne(async () => { const d = await getFile(f.id); return d && JSON.stringify({ html: await docxHtml(d) }); })); x.then(o => o || pages.delete(f.id), () => pages.delete(f.id)); if (pages.size > 40) pages.delete(pages.keys().next().value); } const h = await x; return h ? r.type('json').send(h) : r.status(404).send('That file is no longer stored.'); }
-  const d = await getFile(f.id); if (!d) return r.status(404).send('That file is no longer stored.');
+  const d = await readOnce(f.id); if (!d) return r.status(404).send('That file is no longer stored.');
   r.set({ 'Content-Type': TYPES[f.type], 'Content-Disposition': `${f.type === 'pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
   r.send(d);
 }));

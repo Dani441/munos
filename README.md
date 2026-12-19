@@ -118,7 +118,7 @@ Render cannot rename an `onrender.com` address. Make a second web service from t
 
 A MUN leaves the list when its last day ends. One full day later it is deleted with its accounts, files, notes and resolutions. Days follow the clock of the MUN's country. Organisers can download a record first, under Details.
 
-Files must be PDF or Word (.docx), 5 MB at most. Each MUN can store 60 MB.
+Files must be PDF or Word (.docx), 10 MB at most. Each MUN can store 60 MB.
 
 ## On the day
 

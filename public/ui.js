@@ -60,7 +60,7 @@ export async function act(a, body = {}, ok) {
   catch (e) { toast(e.message, 'bad'); return null; }
 }
 export async function upload(file) {
-  if (file.size > 5 * 1024 * 1024) throw new Error('Files can be 5 MB at most.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Files can be 10 MB at most.');
   return api(`upload?name=${encodeURIComponent(file.name)}&cid=${S.cid || ''}`, file, true);
 }
 
