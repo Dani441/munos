@@ -4,7 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import express from 'express';
-import { open, flush, stamp, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
+import { open, flush, backup, saveBackup, loadBackup, stamp, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, removeMun, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
 import { askHost, seeInvite, takeInvite, seeAsk, confirmAsk, seeApprove, answer, post, site, search } from './lib/hosts.js';
@@ -184,10 +184,13 @@ app.get(['/api/file/:id', '/api/html/:id'], auth, wrap(async (q, r) => {
 }));
 
 /* ---------- backup ---------- */
+const snapshot = () => { const o = { munos: 1, at: new Date().toISOString(), docs: {} }; for (const c of collections()) if (c !== 'sess') o.docs[c] = all(c); return o; };
+// Once a day a fresh copy replaces yesterday's, so a mistake can be undone from the owner page.
+const autoBackup = async () => { if (Date.now() - backup.at < 23.5 * 36e5) return; try { await flush(); await saveBackup(snapshot()); touch(); console.log('Automatic backup saved'); } catch (e) { console.error('backup:', e.message); } };
 app.get('/api/backup', auth, wrap(async (q, r) => {
   if (q.user.role !== 'owner') return r.status(403).send('Only the site owner can do this.');
-  const o = { munos: 1, at: new Date().toISOString(), docs: {} }; for (const c of collections()) if (c !== 'sess') o.docs[c] = all(c);
-  r.set('Content-Disposition', `attachment; filename="mundesk-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
+  if (q.query.auto !== undefined) { const t = await loadBackup(true); if (!t) return r.status(404).send('There is no automatic backup yet.'); r.set('Content-Disposition', `attachment; filename="mundesk-auto-backup-${new Date(backup.at).toISOString().slice(0, 10)}.json"`); return r.type('json').send(t); }
+  const o = snapshot(); r.set('Content-Disposition', `attachment; filename="mundesk-backup-${o.at.slice(0, 10)}.json"`); r.json(o);
 }));
 app.post('/api/restore', auth, express.json({ limit: '40mb' }), wrap(async (q, r) => {
   if (q.user.role !== 'owner') return r.status(403).json({ error: 'Only the site owner can do this.' });
@@ -212,8 +215,8 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
   const u = all('users', u => u.username === AU)[0] || { id: uid(), username: AU, name: 'Site owner', country: '', cid: null, observer: false };
   put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
 }
-const tidy = async () => { emails(); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
-upgrade(); giveCodes(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
+const tidy = async () => { emails(); autoBackup(); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
+upgrade(); giveCodes(); await loadBackup(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 const DEMO = 3; // raise this to replace the demo MUNs once on the next start
 // NO_DEMO=1: no demo MUNs, and any that are there are removed, so visitors only see real conferences.
 if (process.env.NO_DEMO) { const d = all('muns', m => m.demo); d.forEach(removeMun); if (d.length) console.log('Removed the demo MUNs:', d.map(m => m.name).join(', ')); }
