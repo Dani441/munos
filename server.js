@@ -7,6 +7,7 @@ import express from 'express';
 import { open, flush, backup, saveBackup, loadBackup, stamp, get, all, put, del, putFile, getFile, collections, persistent } from './lib/store.js';
 import { actions, view, isAdm, uid, hash, check, endSessions, seesReso, sweep, removeMun, listed, pubMun, munPage, munOf, joinMun, joinTeam, plain, giveCodes, archive, upgrade, Bad } from './lib/logic.js';
 import { makeDemo } from './lib/demo.js';
+import { seedMun, unseedMun } from './lib/seed.js';
 import { askHost, seeInvite, takeInvite, seeAsk, confirmAsk, seeApprove, answer, post, site, search } from './lib/hosts.js';
 import { ready } from './lib/draw.js';
 import { origin, inside, open_, text, lost, robots, sitemap, toRoute } from './lib/seo.js';
@@ -216,6 +217,8 @@ if (!all('users', u => u.role === 'owner').length || process.env.RESET_ADMIN ===
   put('users', { ...u, role: 'owner', cid: null, mid: null, hash: await hash(AP), ...(AP === 'admin123' ? { def: true } : {}) });
 }
 const tidy = async () => { emails(); autoBackup(); try { const gone = sweep(); await flush(); if (gone.length) { console.log('Deleted finished or old MUNs:', gone.join(', ')); touch(); } } catch (e) { console.error(e); } };
+// SEED_MUN / UNSEED_MUN: add or remove made-up people in one MUN (see lib/seed.js).
+if (process.env.UNSEED_MUN) unseedMun(process.env.UNSEED_MUN); else if (process.env.SEED_MUN) seedMun(process.env.SEED_MUN);
 upgrade(); giveCodes(); await loadBackup(); await tidy(); setInterval(tidy, 30 * 6e4).unref();
 const DEMO = 3; // raise this to replace the demo MUNs once on the next start
 // NO_DEMO=1: no demo MUNs, and any that are there are removed, so visitors only see real conferences.
